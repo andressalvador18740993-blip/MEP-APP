@@ -287,6 +287,26 @@ input[type="file"]{color:var(--text-dim);font-size:13px}
 .ad-txt small{color:var(--text-mute);word-break:break-word}
 .admin-list{border-top-color:rgba(255,255,255,.08)}
 
+/* ---- límite y recordatorio de la galería -------------------------------- */
+.admin-counter{display:inline-flex;align-items:center;justify-content:center;margin-left:10px;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:var(--gold-300);font-size:12px;font-weight:800;letter-spacing:.02em;vertical-align:middle}
+.admin-counter.full{background:rgba(255,242,0,.16);border-color:rgba(255,242,0,.45);color:var(--gold-400)}
+.admin-hint{margin:-4px 0 16px;font-size:12.5px;font-weight:600;color:var(--text-mute)}
+.admin-hint .full{color:var(--gold-400)}
+.gallery-reminder{display:flex;align-items:center;gap:14px;margin:0 0 22px;padding:16px 18px;border-radius:var(--r-md);background:linear-gradient(135deg,rgba(255,242,0,.14),rgba(99,0,143,.35));border:1px solid rgba(255,242,0,.42);box-shadow:0 6px 22px rgba(0,0,0,.28)}
+.gallery-reminder[hidden]{display:none!important}
+.gr-ico{display:flex;align-items:center;justify-content:center;width:42px;height:42px;flex:none;border-radius:var(--r-sm);background:var(--gold-400);color:#1a002b}
+.gr-ico .ico{width:21px;height:21px}
+.gr-txt{flex:1;min-width:0}
+.gr-txt b{display:block;color:#fff;font-size:14.5px;font-weight:800;margin-bottom:2px}
+.gr-txt p{margin:0;color:rgba(255,255,255,.82);font-size:13px;line-height:1.45}
+.gallery-reminder .btn{flex:none;white-space:nowrap}
+.nav-dot{width:8px;height:8px;flex:none;margin-left:auto;border-radius:50%;background:var(--gold-400);box-shadow:0 0 0 3px rgba(255,242,0,.18)}
+.nav-dot[hidden]{display:none!important}
+@media (max-width:560px){
+  .gallery-reminder{flex-wrap:wrap;align-items:flex-start;padding:14px}
+  .gallery-reminder .btn{width:100%;justify-content:center}
+}
+
 /* ---- agenda, galería fija y perfil -------------------------------------- */
 .profile-texts span{text-transform:none;letter-spacing:0}
 .ag-item{background:var(--surface-1);border:1px solid rgba(255,255,255,.07);box-shadow:none}
@@ -296,6 +316,29 @@ input[type="file"]{color:var(--text-dim);font-size:13px}
 .ag-date small{color:var(--gold-300);letter-spacing:.06em}
 .ag-body h3{font-family:var(--font-display);color:#fff;font-weight:600;font-size:17px;letter-spacing:-.01em}
 .ag-body p{color:var(--text-mute)}
+
+/* ---- agenda: imagen y sub-actividades con hora -------------------------- */
+.ag-thumb{width:112px;height:112px;flex:none;object-fit:cover;border-radius:var(--r-sm);border:1px solid rgba(255,255,255,.14);background:#000;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.ag-horario{list-style:none;margin:14px 0 0;padding:2px 0 2px 14px;border-left:2px solid var(--gold-400);display:grid;gap:7px}
+.ag-horario li{display:flex;align-items:baseline;gap:12px;font-size:13.5px;color:var(--text-dim);line-height:1.45}
+.ag-horario .ag-hora{flex:none;min-width:48px;font-weight:800;color:var(--gold-300);font-variant-numeric:tabular-nums}
+.crono-editor{margin:20px 0 6px;padding:16px;border:1px dashed rgba(255,255,255,.16);border-radius:var(--r-sm);background:rgba(255,255,255,.025)}
+.crono-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.crono-head label{margin:0}
+.crono-row{display:flex;align-items:center;gap:8px;margin-top:10px}
+.crono-row .crono-hora{flex:0 0 128px;margin:0}
+.crono-row .crono-titulo{flex:1;min-width:0;margin:0}
+.crono-row .crono-del{flex:none}
+.img-preview-wrap{display:flex;align-items:center;gap:14px;margin-top:12px;flex-wrap:wrap}
+.img-preview-wrap[hidden]{display:none!important}
+.img-preview-wrap img{width:120px;height:120px;object-fit:cover;border-radius:var(--r-sm);border:1px solid rgba(255,255,255,.14);background:#000}
+@media (max-width:540px){
+  .ag-item.has-img{flex-wrap:wrap}
+  .ag-thumb{width:100%;height:170px;order:3;margin-top:4px}
+  .crono-row{flex-wrap:wrap}
+  .crono-row .crono-hora{flex:1 1 100%}
+  .crono-row .crono-titulo{flex:1 1 auto}
+}
 .persistent-gallery{border-top:1px solid rgba(255,255,255,.08);animation:none}
 .persistent-gallery::before{background:var(--gold-400);box-shadow:none;width:88px;height:2px}
 .persistent-gallery .pg-title .pg-ico{background:var(--purple-600);color:var(--gold-300);box-shadow:none;border-radius:var(--r-sm)}
@@ -466,6 +509,61 @@ body.lb-open{overflow:hidden}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
 }
+
+/* ---- dashboard de administración (móvil-first) --------------------------- */
+.admin-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:18px;flex-wrap:wrap}
+.admin-hello h1{font-size:26px;font-weight:900;letter-spacing:-.6px;line-height:1.15;margin-bottom:4px;background:linear-gradient(180deg,#fff 30%,var(--gold-300) 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.admin-hello h1 .accent{background:linear-gradient(180deg,var(--gold-400) 20%,var(--gold-600) 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.admin-hello p{color:var(--text-dim);font-size:14px}
+.admin-hello p b{color:var(--gold-300);font-weight:800}
+.admin-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:22px}
+.metric{display:flex;align-items:center;gap:12px;background:var(--surface-2);border:1px solid rgba(255,255,255,.08);border-radius:var(--r-md);padding:13px 14px;min-width:0}
+.metric .m-ico{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:var(--r-sm);background:linear-gradient(135deg,rgba(255,242,0,.16),rgba(99,0,143,.28));color:var(--gold-300);border:1px solid rgba(255,242,0,.22)}
+.metric .m-ico .ico{width:20px;height:20px}
+.metric .m-txt{min-width:0}
+.metric .m-txt b{display:block;font-size:19px;font-weight:900;color:#fff;letter-spacing:-.3px;line-height:1.1}
+.metric .m-txt small{font-size:11px;color:var(--text-mute);font-weight:700;letter-spacing:.4px;text-transform:uppercase;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.admin-section-title{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:1.4px;color:var(--gold-300);margin:0 0 12px}
+.admin-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.admin-tile{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:14px;min-height:96px;padding:16px;text-align:left;background:linear-gradient(160deg,rgba(26,11,48,.75),rgba(12,3,26,.88));border:1px solid rgba(255,255,255,.08);border-radius:var(--r-lg);color:var(--text);cursor:pointer;font-family:inherit;transition:all var(--dur-fast) var(--ease);overflow:hidden}
+.admin-tile:hover{border-color:rgba(255,242,0,.4);transform:translateY(-2px)}
+.admin-tile:active{transform:scale(.98)}
+.admin-tile .t-ico{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:var(--r-sm);background:var(--purple-600);color:var(--gold-300);flex:none}
+.admin-tile .t-ico .ico{width:22px;height:22px}
+.admin-tile .t-label{font-size:14px;font-weight:800;color:#fff;line-height:1.25}
+.admin-tile .t-badge{position:absolute;top:12px;right:12px;min-width:24px;height:24px;padding:0 8px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:rgba(255,242,0,.16);border:1px solid rgba(255,242,0,.4);color:var(--gold-300);font-size:11.5px;font-weight:800;font-variant-numeric:tabular-nums}
+.admin-panel[hidden]{display:none!important}
+.admin-panel-head{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.admin-panel-head h2{flex:1;min-width:0;font-size:19px;font-weight:900;color:#fff;display:flex;align-items:center;gap:10px;margin:0;letter-spacing:-.3px}
+.admin-panel-head h2 .ico{color:var(--gold-400)}
+.admin-panel-head .admin-back{flex:none}
+.admin-panel-head .admin-add{flex:none}
+.sheet-overlay{position:fixed;inset:0;z-index:180;display:none;align-items:flex-end;justify-content:center;background:rgba(4,1,10,.66);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.sheet-overlay.show{display:flex;animation:fadeIn var(--dur-fast) var(--ease)}
+.sheet{width:100%;max-width:560px;max-height:88dvh;display:flex;flex-direction:column;background:var(--surface-1);border:1px solid rgba(255,242,0,.22);border-bottom:0;border-radius:22px 22px 0 0;box-shadow:0 -20px 60px rgba(0,0,0,.6);animation:sheetUp var(--dur-slow) var(--ease-spring)}
+@keyframes sheetUp{from{transform:translateY(48px);opacity:.5}to{transform:none;opacity:1}}
+.sheet-head{display:flex;align-items:center;gap:12px;padding:16px 18px 12px;border-bottom:1px solid rgba(255,255,255,.08);flex:none}
+.sheet-head h2{font-size:17px;font-weight:900;color:#fff;flex:1;margin:0;letter-spacing:-.2px}
+.sheet-close{width:38px;height:38px;flex:none;display:flex;align-items:center;justify-content:center;background:rgba(255,242,0,.08);border:1px solid rgba(255,255,255,.1);border-radius:var(--r-sm);color:var(--gold-300);cursor:pointer;transition:all var(--dur-fast) var(--ease)}
+.sheet-close:hover{background:rgba(255,242,0,.2);border-color:rgba(255,242,0,.4)}
+.sheet-close .ico{width:16px;height:16px}
+.sheet-body{overflow-y:auto;padding:16px 18px 8px;flex:1;min-height:0}
+.sheet-foot{display:flex;gap:12px;padding:14px 18px calc(16px + env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,.08);background:rgba(11,0,20,.35);flex:none}
+.sheet-foot .btn{flex:1}
+.confirm-text{color:var(--text-dim);font-size:14.5px;line-height:1.55;margin:0}
+.sheet-confirm .sheet-body{padding-bottom:16px}
+body.sheet-open{overflow:hidden}
+@media(min-width:600px){
+  .admin-metrics{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  .sheet-overlay{align-items:center;padding:20px}
+  .sheet{border-radius:22px;border-bottom:1px solid rgba(255,242,0,.22);max-height:min(90vh,760px)}
+}
+@media(min-width:768px){
+  .admin-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(min-width:1024px){
+  .admin-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 </style>
 </head>
 <body>
@@ -632,6 +730,7 @@ body.lb-open{overflow:hidden}
           <div class="nav-item" data-view="admin">
             <svg class="ico"><use href="#i-lock"/></svg>
             <span class="label">Panel de Control</span>
+            <span class="nav-dot" id="adminNavAlerta" hidden title="Galería pendiente por actualizar"></span>
           </div>
         </div>
       </div>
@@ -805,109 +904,110 @@ body.lb-open{overflow:hidden}
   </section>
 
   <section id="view-admin" class="view">
-    <div class="page-head">
-      <h1><span class="accent">Panel</span> de Administración</h1>
-      <p>Gestión completa de contenidos, agenda, transmisiones y accesos directos.</p>
+    <!-- ======================= Portada del dashboard ======================= -->
+    <div id="adminHome">
+      <div class="admin-head">
+        <div class="admin-hello">
+          <h1><span class="accent">Panel</span> de Administración</h1>
+          <p id="adminSaludo">Hola, <b id="adminSaludoNombre">Admin</b></p>
+        </div>
+        <button class="btn danger sm" id="logoutBtnAdmin"><svg class="ico"><use href="#i-signout"/></svg>Cerrar Sesión</button>
+      </div>
+
+      <div class="gallery-reminder" id="galeriaAviso" role="status" hidden>
+        <span class="gr-ico"><svg class="ico" aria-hidden="true"><use href="#i-images"/></svg></span>
+        <div class="gr-txt">
+          <b>Galería pendiente por actualizar</b>
+          <p id="galeriaAvisoTexto"></p>
+        </div>
+        <button type="button" class="btn sm primary" id="galeriaAvisoBtn">
+          <svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg>Actualizar galería
+        </button>
+      </div>
+
+      <div class="admin-metrics" id="adminMetrics"></div>
+
+      <h2 class="admin-section-title">Secciones</h2>
+      <div class="admin-tiles" id="adminTiles"></div>
+
+      <div class="card" style="margin-top:24px">
+        <h2><svg class="ico"><use href="#i-lock"/></svg>Seguridad y Datos</h2>
+        <div class="row" style="align-items:center">
+          <button class="btn primary" id="btnEnableNotifications" type="button"><svg class="ico"><use href="#i-broadcast"/></svg>Activar Notificaciones</button>
+        </div>
+      </div>
     </div>
 
-    <div class="card">
-      <h2><svg class="ico"><use href="#i-broadcast"/></svg>Enviar Notificación Push</h2>
-      <label>Título de la Alerta</label><input id="n_titulo" placeholder="Ej: ¡Nuevo evento en vivo!">
-      <label>Mensaje corto</label><input id="n_mensaje" placeholder="Conéctate ahora...">
-      <div class="row"><button class="btn primary" id="n_send" type="button"><svg class="ico"><use href="#i-broadcast"/></svg>Enviar a todos</button></div>
-    </div>
-
-    <div class="card">
-      <h2><svg class="ico"><use href="#i-images"/></svg>Galería — Imágenes y Videos</h2>
-      <div class="grid2">
-        <div><label>Tipo de Contenido</label><select id="g_tipo"><option value="imagen">Imagen</option><option value="video">Video</option></select></div>
-        <div><label>Fecha del Registro</label><input type="date" id="g_fecha"></div>
+    <!-- ======================= Paneles de sección ======================= -->
+    <div class="admin-panel" id="panelGaleria" hidden>
+      <div class="admin-panel-head">
+        <button class="btn ghost sm admin-back" data-back-admin aria-label="Volver"><svg class="ico"><use href="#i-caret-left"/></svg>Volver</button>
+        <h2><svg class="ico"><use href="#i-images"/></svg>Galería <span class="admin-counter" id="g_contador">0 / 6</span></h2>
+        <button class="btn primary sm admin-add" data-admin-add="galeria"><svg class="ico"><use href="#i-plus"/></svg>Agregar</button>
       </div>
-      <label>Título de la Publicación</label><input id="g_titulo" placeholder="Ej: Concentración nacional...">
-      <label>Descripción detallada</label><textarea id="g_desc" placeholder="Breve reseña..."></textarea>
-      <label>URL Externa (YouTube, etc.)</label><input id="g_url" placeholder="https://...">
-      <label>…o cargar archivo desde tu dispositivo</label><input type="file" id="g_file" accept="image/*,video/*">
-      <div class="row">
-        <button class="btn primary" id="g_save"><svg class="ico"><use href="#i-plus"/></svg>Agregar</button>
-        <button class="btn" id="g_cancel" style="display:none"><svg class="ico"><use href="#i-x"/></svg>Cancelar</button>
-      </div>
+      <p class="admin-hint" id="g_ultima">Cargando…</p>
+      <p class="admin-hint">Máximo <b>6 elementos</b> en total (imágenes + videos). Si ya hay 6, elimina uno para subir otro. El recordatorio de actualización aparece cada 15 días.</p>
       <div class="admin-list" id="g_list"></div>
     </div>
 
-    <div class="card">
-      <h2><svg class="ico"><use href="#i-broadcast"/></svg>Transmisiones En Vivo</h2>
-      <label>Título</label><input id="e_titulo" placeholder="Ej: Acto central...">
-      <div class="grid2">
-        <div><label>Plataforma</label><input id="e_plat" placeholder="YouTube / Zoom..."></div>
-        <div><label>Estado</label><select id="e_activo"><option value="si">Sí, Transmitiendo</option><option value="no">No / Programado</option></select></div>
+    <div class="admin-panel" id="panelAgenda" hidden>
+      <div class="admin-panel-head">
+        <button class="btn ghost sm admin-back" data-back-admin aria-label="Volver"><svg class="ico"><use href="#i-caret-left"/></svg>Volver</button>
+        <h2><svg class="ico"><use href="#i-calendar"/></svg>Agenda</h2>
+        <button class="btn primary sm admin-add" data-admin-add="agenda"><svg class="ico"><use href="#i-plus"/></svg>Agregar</button>
       </div>
-      <label>Enlace</label><input id="e_url" placeholder="https://...">
-      <label>Descripción</label><textarea id="e_desc" placeholder="Detalles..."></textarea>
-      <div class="row">
-        <button class="btn primary" id="e_save"><svg class="ico"><use href="#i-plus"/></svg>Agregar</button>
-        <button class="btn" id="e_cancel" style="display:none"><svg class="ico"><use href="#i-x"/></svg>Cancelar</button>
-      </div>
-      <div class="admin-list" id="e_list"></div>
-    </div>
-
-    <div class="card">
-      <h2><svg class="ico"><use href="#i-calendar"/></svg>Agenda Institucional</h2>
-      <label>Título de la Actividad</label><input id="a_titulo" placeholder="Ej: Reunión...">
-      <div class="grid2">
-        <div><label>Fecha</label><input type="date" id="a_fecha"></div>
-        <div><label>Hora</label><input type="time" id="a_hora"></div>
-      </div>
-      <label>Nivel de la Actividad</label>
-      <select id="a_nivel">
-        <option value="Nacional">Nacional</option>
-        <option value="Regional">Regional</option>
-        <option value="Municipal">Municipal</option>
-      </select>
-      <label>Lugar</label><input id="a_lugar" placeholder="Sede / Municipio / Estado">
-      <label>Enlace de Videoconferencia (Opcional)</label><input id="a_link" placeholder="https://zoom.us/j/...">
-      <label>Descripción</label><textarea id="a_desc" placeholder="Objetivos..."></textarea>
-      <div class="row">
-        <button class="btn primary" id="a_save"><svg class="ico"><use href="#i-plus"/></svg>Agregar</button>
-        <button class="btn" id="a_cancel" style="display:none"><svg class="ico"><use href="#i-x"/></svg>Cancelar</button>
-      </div>
+      <p class="admin-hint">Actividades con fecha, nivel, lugar, sub-actividades con horario propio e imagen opcional.</p>
       <div class="admin-list" id="a_list"></div>
     </div>
 
-    <div class="card">
-      <h2><svg class="ico"><use href="#i-scroll"/></svg>Reglamentos y Documentos</h2>
-      <label>Título</label><input id="r_titulo" placeholder="Estatutos...">
-      <label>Resumen</label><input id="r_desc" placeholder="Breve descripción...">
-      <label>Enlace Externo</label><input id="r_url" placeholder="https://...">
-      <label>…o subir el PDF</label><input type="file" id="r_file" accept=".pdf,application/pdf">
-      <label>Texto</label><textarea id="r_texto" placeholder="Escribe aquí..."></textarea>
-      <div class="row">
-        <button class="btn primary" id="r_save"><svg class="ico"><use href="#i-plus"/></svg>Agregar</button>
-        <button class="btn" id="r_cancel" style="display:none"><svg class="ico"><use href="#i-x"/></svg>Cancelar</button>
+    <div class="admin-panel" id="panelEnvivo" hidden>
+      <div class="admin-panel-head">
+        <button class="btn ghost sm admin-back" data-back-admin aria-label="Volver"><svg class="ico"><use href="#i-caret-left"/></svg>Volver</button>
+        <h2><svg class="ico"><use href="#i-broadcast"/></svg>En Vivo</h2>
+        <button class="btn primary sm admin-add" data-admin-add="envivo"><svg class="ico"><use href="#i-plus"/></svg>Agregar</button>
       </div>
+      <p class="admin-hint">Transmisiones actuales y programadas.</p>
+      <div class="admin-list" id="e_list"></div>
+    </div>
+
+    <div class="admin-panel" id="panelReglamentos" hidden>
+      <div class="admin-panel-head">
+        <button class="btn ghost sm admin-back" data-back-admin aria-label="Volver"><svg class="ico"><use href="#i-caret-left"/></svg>Volver</button>
+        <h2><svg class="ico"><use href="#i-scroll"/></svg>Reglamentos</h2>
+        <button class="btn primary sm admin-add" data-admin-add="reglamentos"><svg class="ico"><use href="#i-plus"/></svg>Agregar</button>
+      </div>
+      <p class="admin-hint">Documentos, estatutos y normativas.</p>
       <div class="admin-list" id="r_list"></div>
     </div>
 
-    <div class="card">
-      <h2><svg class="ico"><use href="#i-squares"/></svg>Sub-Aplicaciones</h2>
-      <label>Nombre</label><input id="s_nombre" placeholder="Ej: Sistema...">
-      <div class="grid2">
-        <div><label>Icono (Emoji)</label><input id="s_icono" placeholder="📝" maxlength="4"></div>
-        <div><label>URL</label><input id="s_url" placeholder="https://..."></div>
+    <div class="admin-panel" id="panelSubapps" hidden>
+      <div class="admin-panel-head">
+        <button class="btn ghost sm admin-back" data-back-admin aria-label="Volver"><svg class="ico"><use href="#i-caret-left"/></svg>Volver</button>
+        <h2><svg class="ico"><use href="#i-squares"/></svg>Sub-Aplicaciones</h2>
+        <button class="btn primary sm admin-add" data-admin-add="subapps"><svg class="ico"><use href="#i-plus"/></svg>Agregar</button>
       </div>
-      <label class="check-row" for="s_destacado">
-        <input type="checkbox" id="s_destacado">
-        <span><b>Destacar en la galería</b> — muestra un botón flotante que abre esta sub-app en una pestaña nueva.</span>
-      </label>
-      <div class="row">
-        <button class="btn primary" id="s_save"><svg class="ico"><use href="#i-plus"/></svg>Agregar</button>
-        <button class="btn" id="s_cancel" style="display:none"><svg class="ico"><use href="#i-x"/></svg>Cancelar</button>
-      </div>
+      <p class="admin-hint">Solo una puede estar destacada (botón flotante de la galería).</p>
       <div class="admin-list" id="s_list"></div>
     </div>
 
-    <div class="card" id="adminChatCard">
-      <h2><svg class="ico"><use href="#i-chat"/></svg>Monitoreo de Chat en Vivo</h2>
-      <p style="font-size:14px;color:var(--text-dim);margin-bottom:20px;">Puedes ver todos los mensajes y suspender usuarios que incumplan las normas.</p>
+    <div class="admin-panel" id="panelNotif" hidden>
+      <div class="admin-panel-head">
+        <button class="btn ghost sm admin-back" data-back-admin aria-label="Volver"><svg class="ico"><use href="#i-caret-left"/></svg>Volver</button>
+        <h2><svg class="ico"><use href="#i-broadcast"/></svg>Notificación Push</h2>
+      </div>
+      <div class="card">
+        <label>Título de la Alerta</label><input id="n_titulo" placeholder="Ej: ¡Nuevo evento en vivo!">
+        <label>Mensaje corto</label><input id="n_mensaje" placeholder="Conéctate ahora...">
+        <div class="row"><button class="btn primary" id="n_send" type="button"><svg class="ico"><use href="#i-broadcast"/></svg>Enviar a todos</button></div>
+      </div>
+    </div>
+
+    <div class="admin-panel" id="panelChat" hidden>
+      <div class="admin-panel-head">
+        <button class="btn ghost sm admin-back" data-back-admin aria-label="Volver"><svg class="ico"><use href="#i-caret-left"/></svg>Volver</button>
+        <h2><svg class="ico"><use href="#i-chat"/></svg>Chat en Vivo</h2>
+      </div>
+      <p class="admin-hint">Mensajes públicos. Puedes responder como administrador.</p>
       <div class="chat-wrap" style="height: calc(100dvh - 240px); min-height: 400px; border-radius: var(--r-lg);">
         <div class="chat-box" id="adminChatBox" style="padding: 16px;"></div>
         <form class="chat-form" id="adminChatForm" autocomplete="off" style="padding: 12px;">
@@ -917,16 +1017,164 @@ body.lb-open{overflow:hidden}
       </div>
     </div>
 
-    <div class="card">
-      <h2><svg class="ico"><use href="#i-warn"/></svg>Usuarios Suspendidos</h2>
-      <div class="admin-list" id="blockedUsersList" style="margin-top: 0; border-top: none; padding-top: 0;"></div>
+    <div class="admin-panel" id="panelSuspendidos" hidden>
+      <div class="admin-panel-head">
+        <button class="btn ghost sm admin-back" data-back-admin aria-label="Volver"><svg class="ico"><use href="#i-caret-left"/></svg>Volver</button>
+        <h2><svg class="ico"><use href="#i-warn"/></svg>Usuarios Suspendidos</h2>
+      </div>
+      <div class="admin-list" id="blockedUsersList"></div>
     </div>
 
-    <div class="card">
-      <h2><svg class="ico"><use href="#i-lock"/></svg>Seguridad y Datos</h2>
-      <div class="row" style="border-top:1px dashed var(--glass-border-subtle);padding-top:20px;margin-top:22px;align-items:center">
-        <button class="btn primary" id="btnEnableNotifications" type="button"><svg class="ico"><use href="#i-broadcast"/></svg>Activar Notificaciones</button>
-        <button class="btn danger" id="logoutBtnAdmin"><svg class="ico"><use href="#i-signout"/></svg>Cerrar Sesión Admin</button>
+    <!-- ======================= Bottom sheets (formularios) ======================= -->
+    <div class="sheet-overlay" id="sheetGaleria" aria-hidden="true">
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetGaleriaTitle">
+        <div class="sheet-head">
+          <h2 id="sheetGaleriaTitle">Galería</h2>
+          <button class="sheet-close" data-close-sheet aria-label="Cerrar"><svg class="ico"><use href="#i-x"/></svg></button>
+        </div>
+        <div class="sheet-body">
+          <div class="grid2">
+            <div><label>Tipo de Contenido</label><select id="g_tipo"><option value="imagen">Imagen</option><option value="video">Video</option></select></div>
+            <div><label>Fecha del Registro</label><input type="date" id="g_fecha"></div>
+          </div>
+          <label>Título de la Publicación</label><input id="g_titulo" placeholder="Ej: Concentración nacional...">
+          <label>Descripción detallada</label><textarea id="g_desc" placeholder="Breve reseña..."></textarea>
+          <label>URL Externa (YouTube, etc.)</label><input id="g_url" placeholder="https://...">
+          <label>…o cargar archivo desde tu dispositivo</label><input type="file" id="g_file" accept="image/*,video/*">
+          <p class="admin-hint" style="margin:10px 0 0">Máximo <b>6 elementos</b> en total.</p>
+        </div>
+        <div class="sheet-foot">
+          <button class="btn" id="g_cancel"><svg class="ico"><use href="#i-x"/></svg>Cancelar</button>
+          <button class="btn primary" id="g_save"><svg class="ico"><use href="#i-plus"/></svg>Agregar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sheet-overlay" id="sheetAgenda" aria-hidden="true">
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetAgendaTitle">
+        <div class="sheet-head">
+          <h2 id="sheetAgendaTitle">Agenda</h2>
+          <button class="sheet-close" data-close-sheet aria-label="Cerrar"><svg class="ico"><use href="#i-x"/></svg></button>
+        </div>
+        <div class="sheet-body">
+          <label>Título de la Actividad</label><input id="a_titulo" placeholder="Ej: Reunión...">
+          <div class="grid2">
+            <div><label>Fecha</label><input type="date" id="a_fecha"></div>
+            <div><label>Hora principal (opcional)</label><input type="time" id="a_hora"></div>
+          </div>
+          <label>Nivel de la Actividad</label>
+          <select id="a_nivel">
+            <option value="Nacional">Nacional</option>
+            <option value="Regional">Regional</option>
+            <option value="Municipal">Municipal</option>
+          </select>
+          <label>Lugar</label><input id="a_lugar" placeholder="Sede / Municipio / Estado">
+          <label>Enlace de Videoconferencia (Opcional)</label><input id="a_link" placeholder="https://zoom.us/j/...">
+          <label>Descripción</label><textarea id="a_desc" placeholder="Objetivos..."></textarea>
+
+          <div class="crono-editor">
+            <div class="crono-head">
+              <label>Horario / Sub-actividades</label>
+              <button type="button" class="btn sm" id="a_addHora"><svg class="ico"><use href="#i-plus"/></svg>Agregar sub-actividad</button>
+            </div>
+            <p class="admin-hint" style="margin:0">Las sub-actividades se ordenan solas por hora.</p>
+            <div id="a_horarios"></div>
+          </div>
+
+          <label>Imagen de la actividad (opcional, máx. 5 MB)</label>
+          <input type="file" id="a_file" accept="image/*">
+          <div class="img-preview-wrap" id="a_imgWrap" hidden>
+            <img id="a_imgPreview" alt="Vista previa de la imagen de la actividad">
+            <button type="button" class="btn sm danger" id="a_quitarImg">Quitar imagen</button>
+          </div>
+        </div>
+        <div class="sheet-foot">
+          <button class="btn" id="a_cancel"><svg class="ico"><use href="#i-x"/></svg>Cancelar</button>
+          <button class="btn primary" id="a_save"><svg class="ico"><use href="#i-plus"/></svg>Agregar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sheet-overlay" id="sheetEnvivo" aria-hidden="true">
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetEnvivoTitle">
+        <div class="sheet-head">
+          <h2 id="sheetEnvivoTitle">Transmisión En Vivo</h2>
+          <button class="sheet-close" data-close-sheet aria-label="Cerrar"><svg class="ico"><use href="#i-x"/></svg></button>
+        </div>
+        <div class="sheet-body">
+          <label>Título</label><input id="e_titulo" placeholder="Ej: Acto central...">
+          <div class="grid2">
+            <div><label>Plataforma</label><input id="e_plat" placeholder="YouTube / Zoom..."></div>
+            <div><label>Estado</label><select id="e_activo"><option value="si">Sí, Transmitiendo</option><option value="no">No / Programado</option></select></div>
+          </div>
+          <label>Enlace</label><input id="e_url" placeholder="https://...">
+          <label>Descripción</label><textarea id="e_desc" placeholder="Detalles..."></textarea>
+        </div>
+        <div class="sheet-foot">
+          <button class="btn" id="e_cancel"><svg class="ico"><use href="#i-x"/></svg>Cancelar</button>
+          <button class="btn primary" id="e_save"><svg class="ico"><use href="#i-plus"/></svg>Agregar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sheet-overlay" id="sheetReglamentos" aria-hidden="true">
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetReglamentosTitle">
+        <div class="sheet-head">
+          <h2 id="sheetReglamentosTitle">Reglamento</h2>
+          <button class="sheet-close" data-close-sheet aria-label="Cerrar"><svg class="ico"><use href="#i-x"/></svg></button>
+        </div>
+        <div class="sheet-body">
+          <label>Título</label><input id="r_titulo" placeholder="Estatutos...">
+          <label>Resumen</label><input id="r_desc" placeholder="Breve descripción...">
+          <label>Enlace Externo</label><input id="r_url" placeholder="https://...">
+          <label>…o subir el PDF</label><input type="file" id="r_file" accept=".pdf,application/pdf">
+          <label>Texto</label><textarea id="r_texto" placeholder="Escribe aquí..."></textarea>
+        </div>
+        <div class="sheet-foot">
+          <button class="btn" id="r_cancel"><svg class="ico"><use href="#i-x"/></svg>Cancelar</button>
+          <button class="btn primary" id="r_save"><svg class="ico"><use href="#i-plus"/></svg>Agregar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sheet-overlay" id="sheetSubapps" aria-hidden="true">
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetSubappsTitle">
+        <div class="sheet-head">
+          <h2 id="sheetSubappsTitle">Sub-Aplicación</h2>
+          <button class="sheet-close" data-close-sheet aria-label="Cerrar"><svg class="ico"><use href="#i-x"/></svg></button>
+        </div>
+        <div class="sheet-body">
+          <label>Nombre</label><input id="s_nombre" placeholder="Ej: Sistema...">
+          <div class="grid2">
+            <div><label>Icono (Emoji)</label><input id="s_icono" placeholder="📝" maxlength="4"></div>
+            <div><label>URL</label><input id="s_url" placeholder="https://..."></div>
+          </div>
+          <label class="check-row" for="s_destacado">
+            <input type="checkbox" id="s_destacado">
+            <span><b>Destacar en la galería</b> — muestra un botón flotante que abre esta sub-app en una pestaña nueva.</span>
+          </label>
+        </div>
+        <div class="sheet-foot">
+          <button class="btn" id="s_cancel"><svg class="ico"><use href="#i-x"/></svg>Cancelar</button>
+          <button class="btn primary" id="s_save"><svg class="ico"><use href="#i-plus"/></svg>Agregar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================= Confirmación (borrar) ======================= -->
+    <div class="sheet-overlay" id="confirmSheet" aria-hidden="true">
+      <div class="sheet sheet-confirm" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+        <div class="sheet-head">
+          <h2 id="confirmTitle">¿Eliminar?</h2>
+          <button class="sheet-close" data-close-sheet aria-label="Cerrar"><svg class="ico"><use href="#i-x"/></svg></button>
+        </div>
+        <div class="sheet-body">
+          <p class="confirm-text" id="confirmText"></p>
+        </div>
+        <div class="sheet-foot">
+          <button class="btn" id="confirmCancel"><svg class="ico"><use href="#i-x"/></svg>Cancelar</button>
+          <button class="btn danger" id="confirmOk"><svg class="ico"><use href="#i-trash"/></svg>Eliminar</button>
+        </div>
       </div>
     </div>
   </section>
