@@ -322,22 +322,43 @@ input[type="file"]{color:var(--text-dim);font-size:13px}
 .ag-horario{list-style:none;margin:14px 0 0;padding:2px 0 2px 14px;border-left:2px solid var(--gold-400);display:grid;gap:7px}
 .ag-horario li{display:flex;align-items:baseline;gap:12px;font-size:13.5px;color:var(--text-dim);line-height:1.45}
 .ag-horario .ag-hora{flex:none;min-width:48px;font-weight:800;color:var(--gold-300);font-variant-numeric:tabular-nums}
+
+/* ---- agenda: acordeón de detalle ---- */
+.ag-item{flex-wrap:wrap;cursor:pointer}
+.ag-toggle{display:inline-flex;align-items:center;gap:6px;margin-top:12px;font-size:12px;font-weight:800;color:var(--gold-300);letter-spacing:.02em}
+.ag-toggle .ico{width:14px;height:14px;transition:transform var(--dur-fast) var(--ease)}
+.ag-item.open .ag-toggle .ico{transform:rotate(90deg)}
+.ag-detail{flex:0 0 100%;display:none;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.09)}
+.ag-item.open .ag-detail{display:block;animation:fadeIn var(--dur) var(--ease)}
+.ag-detail-img{width:100%;max-height:340px;object-fit:cover;border-radius:var(--r-sm);border:1px solid rgba(255,255,255,.14);background:#000;margin-bottom:14px}
+.ag-detail-desc{font-size:14px;color:var(--text-dim);line-height:1.65;margin-bottom:6px}
+.ag-sub-list{display:grid;gap:10px;margin:12px 0 4px}
+.ag-sub{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);border-radius:var(--r-sm);padding:12px 14px}
+.ag-sub-head{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline}
+.ag-sub-head b{color:var(--gold-300);font-size:14px;font-weight:800}
+.ag-sub-head span{font-size:12px;color:var(--text-mute);font-variant-numeric:tabular-nums}
+.ag-sub-lugar{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text-dim);margin-top:6px}
+.ag-sub-lugar .ico{width:14px;height:14px;color:var(--gold-500)}
+.ag-sub p{font-size:13px;color:var(--text-mute);margin:6px 0 0;line-height:1.55}
 .crono-editor{margin:20px 0 6px;padding:16px;border:1px dashed rgba(255,255,255,.16);border-radius:var(--r-sm);background:rgba(255,255,255,.025)}
 .crono-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
 .crono-head label{margin:0}
-.crono-row{display:flex;align-items:center;gap:8px;margin-top:10px}
-.crono-row .crono-hora{flex:0 0 128px;margin:0}
-.crono-row .crono-titulo{flex:1;min-width:0;margin:0}
-.crono-row .crono-del{flex:none}
+.crono-row{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);border-radius:var(--r-sm);padding:12px;margin-top:12px}
+.crono-row-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.crono-num{font-size:11px;font-weight:900;color:var(--gold-300);text-transform:uppercase;letter-spacing:1px}
+.crono-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.crono-row label{margin:8px 0 6px}
+.crono-row input,.crono-row textarea{margin-top:0}
+.crono-row .crono-titulo{margin-bottom:8px}
+.crono-row .crono-lugar{margin-top:10px}
+.crono-row .crono-desc{margin-top:10px;min-height:56px}
 .img-preview-wrap{display:flex;align-items:center;gap:14px;margin-top:12px;flex-wrap:wrap}
 .img-preview-wrap[hidden]{display:none!important}
 .img-preview-wrap img{width:120px;height:120px;object-fit:cover;border-radius:var(--r-sm);border:1px solid rgba(255,255,255,.14);background:#000}
 @media (max-width:540px){
   .ag-item.has-img{flex-wrap:wrap}
   .ag-thumb{width:100%;height:170px;order:3;margin-top:4px}
-  .crono-row{flex-wrap:wrap}
-  .crono-row .crono-hora{flex:1 1 100%}
-  .crono-row .crono-titulo{flex:1 1 auto}
+  .crono-grid{grid-template-columns:1fr}
 }
 .persistent-gallery{border-top:1px solid rgba(255,255,255,.08);animation:none}
 .persistent-gallery::before{background:var(--gold-400);box-shadow:none;width:88px;height:2px}
@@ -808,7 +829,7 @@ body.sheet-open{overflow:hidden}
   <section id="view-agenda" class="view">
     <div class="page-head">
       <h1>Agenda <span class="accent">Institucional</span></h1>
-      <p>Cronograma oficial de reuniones, concentraciones y eventos programados. Las actividades expiran 2 horas después de su realización.</p>
+      <p>Cronograma oficial de reuniones, concentraciones y eventos programados. Las actividades expiran 12 horas después de su realización.</p>
     </div>
     <div id="agendaListNacional" style="margin-bottom: 30px;">
       <h2 style="color: var(--gold-400); border-bottom: 1px solid var(--glass-border); padding-bottom: 10px; margin-bottom: 15px;">Nacional</h2>
@@ -1080,7 +1101,7 @@ body.sheet-open{overflow:hidden}
               <label>Horario / Sub-actividades</label>
               <button type="button" class="btn sm" id="a_addHora"><svg class="ico"><use href="#i-plus"/></svg>Agregar sub-actividad</button>
             </div>
-            <p class="admin-hint" style="margin:0">Las sub-actividades se ordenan solas por hora.</p>
+            <p class="admin-hint" style="margin:0">Hasta 5 sub-actividades; cada una con título, fecha, hora, lugar y breve descripción. Se ordenan por fecha y hora.</p>
             <div id="a_horarios"></div>
           </div>
 
