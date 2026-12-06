@@ -566,7 +566,7 @@ body.sheet-open{overflow:hidden}
 }
 
 /* ---- icono de inicio personalizado (máscara tiñe con currentColor) ---- */
-.nav-ico{background:currentColor;-webkit-mask:url('icon-inicio.png') center/contain no-repeat;mask:url('icon-inicio.png') center/contain no-repeat;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-position:center;mask-position:center;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+.nav-ico{background:currentColor;-webkit-mask-image:var(--ico,url('icon-inicio.png'));mask-image:var(--ico,url('icon-inicio.png'));-webkit-mask-size:contain;mask-size:contain;-webkit-mask-position:center;mask-position:center;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
 </style>
 </head>
 <body>
@@ -663,7 +663,7 @@ body.sheet-open{overflow:hidden}
           <span class="label">Inicio</span>
         </div>
         <div class="nav-item" data-view="galeria">
-          <svg class="ico"><use href="#i-images"/></svg>
+          <span class="ico nav-ico" style="--ico:url('icon-galeria.png')" aria-hidden="true"></span>
           <span class="label">Galería</span>
         </div>
       </div>
@@ -684,23 +684,23 @@ body.sheet-open{overflow:hidden}
       </div>
       <div class="nav-body">
         <div class="nav-item" data-view="agenda">
-          <svg class="ico"><use href="#i-calendar"/></svg>
+          <span class="ico nav-ico" style="--ico:url('icon-agenda.png')" aria-hidden="true"></span>
           <span class="label">Agenda Institucional</span>
         </div>
         <div class="nav-item" data-view="reglamentos">
-          <svg class="ico"><use href="#i-scroll"/></svg>
+          <span class="ico nav-ico" style="--ico:url('icon-reglamentos.png')" aria-hidden="true"></span>
           <span class="label">Reglamentos</span>
         </div>
         <div class="nav-item" data-link="estatutos.html" role="button" tabindex="0">
-          <svg class="ico"><use href="#i-scroll"/></svg>
+          <span class="ico nav-ico" style="--ico:url('icon-estatutos.png')" aria-hidden="true"></span>
           <span class="label">Estatutos</span>
         </div>
         <div class="nav-item" data-link="etica.html" role="button" tabindex="0">
-          <svg class="ico"><use href="#i-shield"/></svg>
+          <span class="ico nav-ico" style="--ico:url('icon-etica.png')" aria-hidden="true"></span>
           <span class="label">Código de Ética</span>
         </div>
         <div class="nav-item" data-view="envivo">
-          <svg class="ico"><use href="#i-broadcast"/></svg>
+          <span class="ico nav-ico" style="--ico:url('icon-envivo.png')" aria-hidden="true"></span>
           <span class="label">En Vivo</span>
         </div>
       </div>
@@ -713,11 +713,11 @@ body.sheet-open{overflow:hidden}
       </div>
       <div class="nav-body">
         <div class="nav-item" data-view="chat">
-          <svg class="ico"><use href="#i-chat"/></svg>
+          <span class="ico nav-ico" style="--ico:url('icon-chat.png')" aria-hidden="true"></span>
           <span class="label">Chat Público</span>
         </div>
         <div class="nav-item" data-view="intranet" id="navItemIntranet" style="display: none;">
-          <svg class="ico" style="color: var(--gold-400);"><use href="#i-shield"/></svg>
+          <span class="ico nav-ico" style="color: var(--gold-400); --ico:url('icon-intranet.png')" aria-hidden="true"></span>
           <span class="label" style="color: var(--gold-400); font-weight: 800;">Intranet Privada</span>
         </div>
       </div>
@@ -731,7 +731,7 @@ body.sheet-open{overflow:hidden}
         </div>
         <div class="nav-body">
           <div class="nav-item" data-view="admin">
-            <svg class="ico"><use href="#i-lock"/></svg>
+            <span class="ico nav-ico" style="--ico:url('icon-panel.png')" aria-hidden="true"></span>
             <span class="label">Panel de Control</span>
             <span class="nav-dot" id="adminNavAlerta" hidden title="Galería pendiente por actualizar"></span>
           </div>
