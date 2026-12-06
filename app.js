@@ -61,11 +61,20 @@ const DB = { galeria: [], agenda: [], reglamentos: [], envivo: [], subapps: [], 
 const VIEWS = ['galeria', 'inicio', 'subapp', 'agenda', 'reglamentos', 'envivo', 'chat', 'intranet', 'admin'];
 const editando = { galeria: null, envivo: null, agenda: null, reglamentos: null, subapps: null };
 
+/* La galería admite un máximo de 6 elementos (imágenes + videos) y se
+   recuerda actualizarla cada 15 días. El mismo tope se aplica en el
+   servidor (pb_hooks/main.pb.js) para que no se pueda saltar por API. */
+const GALERIA_MAX = 6;
+const GALERIA_DIAS_AVISO = 15;
+
 let currentUser = null;
 let isAdmin = false;
 let currentView = null;
 let subappActual = null;
 let cargado = false;
+let quitarImagenAgenda = false;
+let adminSeccion = null;
+let confirmarResolver = null;
 
 let rtMensajes = null;
 let rtIntranet = null;
@@ -116,7 +125,12 @@ function hace2h() {
 
 function fechaDe(a) {
   if (!a || !a.fecha) return null;
-  const d = new Date(`${String(a.fecha).split(' ')[0]}T${a.hora || '00:00'}:00`);
+  const horas = [a.hora, ...normalizarCronograma(a.cronograma).map((x) => x.hora)]
+    .map((h) => String(h || '').slice(0, 5))
+    .filter((h) => /^\d{2}:\d{2}$/.test(h))
+    .sort();
+  const hora = horas.length ? horas[horas.length - 1] : '00:00';
+  const d = new Date(`${String(a.fecha).split(' ')[0]}T${hora}:00`);
   return isNaN(d) ? null : d;
 }
 
@@ -313,6 +327,8 @@ function aplicarSesion(rec) {
 
   actualizarZonaChat();
   if (isAdmin) renderAdminListas();
+  renderAvisoGaleria();
+  recordarGaleria();
   suscribirRealtime();
 }
 
@@ -343,6 +359,7 @@ function limpiarSesionUI() {
   $('intranetChatInput').value = '';
 
   if (currentView === 'admin' || currentView === 'intranet') go('galeria', { push: false });
+  renderAvisoGaleria();
   actualizarZonaChat();
 }
 
@@ -417,6 +434,7 @@ function go(view, opts = {}) {
   if (view === 'chat') actualizarZonaChat();
   if (view === 'intranet') checkIntranetAuth();
   if (view === 'admin') {
+    volverAdmin();
     renderAdminListas();
     renderAdminChat();
   }
@@ -428,6 +446,8 @@ function go(view, opts = {}) {
 }
 
 function goBack() {
+  if (document.querySelector('.sheet-overlay.show')) { cerrarSheets(); return; }
+  if (currentView === 'admin' && adminSeccion) { volverAdmin(); return; }
   if (history.length > 1) history.back();
   else go('galeria');
 }
@@ -484,8 +504,25 @@ function renderEventoFab() {
   fab.hidden = false;
 }
 
+function normalizarCronograma(valor) {
+  const limpia = (lista) => (Array.isArray(lista) ? lista : [])
+    .filter((x) => x && (x.hora || x.titulo))
+    .map((x) => ({ hora: String(x.hora || '').slice(0, 5), titulo: String(x.titulo || '').slice(0, 120) }))
+    .sort((a, b) => (a.hora || '99:99').localeCompare(b.hora || '99:99'));
+  if (Array.isArray(valor)) return limpia(valor);
+  if (typeof valor === 'string' && valor.trim()) {
+    try { return limpia(JSON.parse(valor)); } catch { return []; }
+  }
+  return [];
+}
+
+function imgAgenda(a, size = 480) {
+  if (!a || !a.imagen) return '';
+  try { return `${pb.files.getUrl(a, a.imagen)}?thumb=${size}x0`; } catch { return ''; }
+}
+
 function itemAgenda(a, conFecha) {
-  const linkVideo = a.enlace_video ? safeUrl(a.enlace_video) : null;
+  const linkVideo = a.enlace ? safeUrl(a.enlace) : null;
   const botonVideo = linkVideo ? `
     <div style="margin-top: 15px;">
       <a href="${esc(linkVideo)}" target="_blank" rel="noopener noreferrer" class="btn sm primary" style="display: inline-flex; align-items: center; gap: 8px; text-decoration: none;">
@@ -494,8 +531,16 @@ function itemAgenda(a, conFecha) {
     </div>
   ` : '';
 
+  const cronograma = normalizarCronograma(a.cronograma);
+  const horarioHtml = cronograma.length
+    ? `<ul class="ag-horario">${cronograma.map((x) => `
+        <li><span class="ag-hora">${esc(x.hora || '—')}</span><span>${esc(x.titulo || '')}</span></li>`).join('')}
+      </ul>`
+    : '';
+  const imagen = imgAgenda(a, 480);
+
   return `
-    <div class="ag-item">
+    <div class="ag-item${imagen ? ' has-img' : ''}">
       <div class="ag-date">
         <b>${esc(String(a.fecha || '').split(' ')[0].split('-')[2] || '--')}</b>
         <small>${mesCorto(a.fecha)}</small>
@@ -504,13 +549,15 @@ function itemAgenda(a, conFecha) {
         <h3>${esc(a.titulo || 'Sin título')}</h3>
         <div class="ag-meta">
           ${conFecha && a.fecha ? `<span><svg class="ico" aria-hidden="true"><use href="#i-calendar"/></svg>${esc(fmtFecha(a.fecha))}</span>` : ''}
-          ${a.hora ? `<span><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg>${esc(a.hora)}</span>` : ''}
+          ${!cronograma.length && a.hora ? `<span><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg>${esc(a.hora)}</span>` : ''}
           ${a.lugar ? `<span><svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg>${esc(a.lugar)}</span>` : ''}
           ${!conFecha ? `<span><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>${esc(a.nivel || 'Nacional')}</span>` : ''}
         </div>
         ${conFecha && a.descripcion ? `<p>${esc(a.descripcion)}</p>` : ''}
+        ${horarioHtml}
         ${botonVideo}
       </div>
+      ${imagen ? `<img class="ag-thumb" src="${esc(imagen)}" alt="${esc(a.titulo || 'Imagen de la actividad')}" loading="lazy" width="112" height="112">` : ''}
     </div>`;
 }
 
@@ -656,6 +703,57 @@ function renderGaleria() {
   g.innerHTML = tarjetas.join('');
   setFallbacks(g);
   if (gp) { gp.innerHTML = tarjetas.slice(0, 8).join(''); setFallbacks(gp); }
+}
+
+/* Días transcurridos desde la última actualización de la galería.
+   Devuelve Infinity cuando todavía no hay contenido. */
+function diasDesdeUltimaGaleria() {
+  let ultima = 0;
+  for (const it of DB.galeria) {
+    const t = Date.parse(String(it.created || '').replace(' ', 'T'));
+    if (Number.isFinite(t) && t > ultima) ultima = t;
+  }
+  if (!ultima) return Infinity;
+  return Math.floor((Date.now() - ultima) / 86400000);
+}
+
+function galeriaVencida() {
+  return diasDesdeUltimaGaleria() >= GALERIA_DIAS_AVISO;
+}
+
+/* Aviso persistente en el Panel de Control + punto en el menú. */
+function renderAvisoGaleria() {
+  const aviso = $('galeriaAviso');
+  const punto = $('adminNavAlerta');
+  const vencida = isAdmin && galeriaVencida();
+
+  if (punto) punto.hidden = !vencida;
+  if (!aviso) return;
+  if (!vencida) { aviso.hidden = true; return; }
+
+  const dias = diasDesdeUltimaGaleria();
+  const texto = $('galeriaAvisoTexto');
+  if (texto) {
+    texto.textContent = Number.isFinite(dias)
+      ? `Han pasado ${dias} días desde la última actualización. Súbele contenido nuevo (máximo ${GALERIA_MAX} elementos).`
+      : `La galería está vacía. Súbele contenido nuevo (máximo ${GALERIA_MAX} elementos).`;
+  }
+  aviso.hidden = false;
+}
+
+/* Recordatorio al entrar como administrador: una vez por día. */
+function recordarGaleria() {
+  if (!isAdmin || !galeriaVencida()) return;
+  const hoy = new Date().toISOString().slice(0, 10);
+  if (localStorage.getItem('mep_aviso_galeria_dia') === hoy) return;
+  localStorage.setItem('mep_aviso_galeria_dia', hoy);
+  const dias = diasDesdeUltimaGaleria();
+  toast(
+    Number.isFinite(dias)
+      ? `La galería lleva ${dias} días sin actualizarse. Súbele contenido nuevo.`
+      : 'La galería está vacía. Súbele contenido nuevo.',
+    'err'
+  );
 }
 
 /* ------------------------------------------------------------------ visor */
@@ -1260,8 +1358,127 @@ function setEtiquetaBoton(id, texto) {
   b.innerHTML = `<svg class="ico" aria-hidden="true"><use href="#i-${icono}"/></svg>${texto}`;
 }
 
+/* ---------- Dashboard de administración: secciones, sheets y confirmación ---------- */
+const SECCIONES = {
+  galeria:     { panel: 'panelGaleria',      sheet: 'sheetGaleria',      titulo: 'Galería',                ico: 'i-images' },
+  agenda:      { panel: 'panelAgenda',       sheet: 'sheetAgenda',       titulo: 'Agenda Institucional',   ico: 'i-calendar' },
+  envivo:      { panel: 'panelEnvivo',       sheet: 'sheetEnvivo',       titulo: 'Transmisiones En Vivo',  ico: 'i-broadcast' },
+  reglamentos: { panel: 'panelReglamentos',  sheet: 'sheetReglamentos',  titulo: 'Reglamentos',            ico: 'i-scroll' },
+  subapps:     { panel: 'panelSubapps',      sheet: 'sheetSubapps',      titulo: 'Sub-Aplicaciones',       ico: 'i-squares' },
+  notif:       { panel: 'panelNotif',        titulo: 'Notificación Push',     ico: 'i-broadcast' },
+  chat:        { panel: 'panelChat',         titulo: 'Chat en Vivo',          ico: 'i-chat' },
+  suspendidos: { panel: 'panelSuspendidos',  titulo: 'Usuarios Suspendidos',  ico: 'i-warn' }
+};
+
+function abrirSheet(id) {
+  const s = $(id);
+  if (!s) return;
+  s.classList.add('show');
+  s.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('sheet-open');
+}
+function cerrarSheet(id) {
+  const s = $(id);
+  if (!s) return;
+  s.classList.remove('show');
+  s.setAttribute('aria-hidden', 'true');
+  if (!document.querySelector('.sheet-overlay.show')) document.body.classList.remove('sheet-open');
+}
+function cerrarSheets() {
+  document.querySelectorAll('.sheet-overlay.show').forEach((s) => {
+    s.classList.remove('show');
+    s.setAttribute('aria-hidden', 'true');
+  });
+  document.body.classList.remove('sheet-open');
+}
+function sheetPorTipo(tipo) { return (SECCIONES[tipo] && SECCIONES[tipo].sheet) || null; }
+function abrirSheetPorTipo(tipo) { const id = sheetPorTipo(tipo); if (id) abrirSheet(id); }
+
+function volverAdmin() {
+  adminSeccion = null;
+  document.querySelectorAll('.admin-panel').forEach((p) => { p.hidden = true; });
+  const home = $('adminHome');
+  if (home) home.hidden = false;
+  window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+function irAdminSeccion(seccion) {
+  if (!SECCIONES[seccion]) return;
+  adminSeccion = seccion;
+  const home = $('adminHome');
+  if (home) home.hidden = true;
+  document.querySelectorAll('.admin-panel').forEach((p) => { p.hidden = true; });
+  const panel = $(SECCIONES[seccion].panel);
+  if (panel) panel.hidden = false;
+  window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+function pedirConfirmacion(titulo, texto) {
+  return new Promise((resolve) => {
+    confirmarResolver = resolve;
+    const t = $('confirmTitle');
+    const p = $('confirmText');
+    if (t) t.textContent = titulo || '¿Eliminar?';
+    if (p) p.textContent = texto || 'Esta acción no se puede deshacer.';
+    abrirSheet('confirmSheet');
+  });
+}
+
+function renderAdminDashboard() {
+  const saludo = $('adminSaludoNombre');
+  if (saludo) saludo.textContent = (currentUser && (currentUser.nombre_completo || currentUser.name)) || 'Admin';
+
+  const metricas = [
+    { ico: 'i-images',    label: 'Galería',     valor: `${DB.galeria.length}/${GALERIA_MAX}` },
+    { ico: 'i-calendar',  label: 'Agenda',      valor: vigentes(DB.agenda).length },
+    { ico: 'i-broadcast', label: 'En vivo',     valor: DB.envivo.filter((v) => v.activo).length },
+    { ico: 'i-scroll',    label: 'Reglamentos', valor: DB.reglamentos.length },
+    { ico: 'i-squares',   label: 'Sub-Apps',    valor: DB.subapps.length }
+  ];
+  const m = $('adminMetrics');
+  if (m) m.innerHTML = metricas.map((x) => `
+    <div class="metric">
+      <span class="m-ico"><svg class="ico" aria-hidden="true"><use href="#${x.ico}"/></svg></span>
+      <div class="m-txt"><b>${x.valor}</b><small>${x.label}</small></div>
+    </div>`).join('');
+
+  const tiles = [
+    { id: 'galeria',     ico: 'i-images',    label: 'Galería',      badge: `${DB.galeria.length}/${GALERIA_MAX}` },
+    { id: 'agenda',      ico: 'i-calendar',  label: 'Agenda',       badge: vigentes(DB.agenda).length },
+    { id: 'envivo',      ico: 'i-broadcast', label: 'En Vivo',      badge: DB.envivo.filter((v) => v.activo).length },
+    { id: 'reglamentos', ico: 'i-scroll',    label: 'Reglamentos',  badge: DB.reglamentos.length },
+    { id: 'subapps',     ico: 'i-squares',   label: 'Sub-Apps',     badge: DB.subapps.length },
+    { id: 'notif',       ico: 'i-broadcast', label: 'Notificación', badge: null },
+    { id: 'chat',        ico: 'i-chat',      label: 'Chat',         badge: null },
+    { id: 'suspendidos', ico: 'i-warn',      label: 'Suspendidos',  badge: null }
+  ];
+  const t = $('adminTiles');
+  if (t) t.innerHTML = tiles.map((x) => `
+    <button type="button" class="admin-tile" data-admin-seccion="${x.id}">
+      <span class="t-ico"><svg class="ico" aria-hidden="true"><use href="#${x.ico}"/></svg></span>
+      <span class="t-label">${x.label}</span>
+      ${x.badge != null ? `<span class="t-badge">${x.badge}</span>` : ''}
+    </button>`).join('');
+}
+
 function renderAdminListas() {
   if (!isAdmin) return;
+  renderAdminDashboard();
+
+  const contador = $('g_contador');
+  if (contador) {
+    const total = DB.galeria.length;
+    contador.textContent = `${total} / ${GALERIA_MAX}`;
+    contador.classList.toggle('full', total >= GALERIA_MAX);
+    contador.title = total >= GALERIA_MAX ? 'Límite alcanzado: elimina uno para subir otro' : 'Elementos en la galería';
+  }
+  const ultima = $('g_ultima');
+  if (ultima) {
+    const dias = diasDesdeUltimaGaleria();
+    ultima.textContent = Number.isFinite(dias)
+      ? (dias === 0 ? 'Última actualización: hoy' : `Última actualización: hace ${dias} día${dias === 1 ? '' : 's'}`)
+      : 'La galería está vacía';
+  }
 
   const g = $('g_list');
   if (g) g.innerHTML = DB.galeria.length ? DB.galeria.map((it) => `
@@ -1275,12 +1492,17 @@ function renderAdminListas() {
     </div>`).join('') : '<p class="muted">Sin elementos.</p>';
 
   const a = $('a_list');
-  if (a) a.innerHTML = DB.agenda.length ? DB.agenda.map((x) => `
+  if (a) a.innerHTML = DB.agenda.length ? DB.agenda.map((x) => {
+    const horarios = normalizarCronograma(x.cronograma).length;
+    const foto = imgAgenda(x, 480);
+    return `
     <div class="ad-row">
-      <div class="ad-txt"><b>${esc(x.titulo || '')} <span style="font-size:10px;color:var(--gold-500)">[${esc(x.nivel || 'Nacional')}]</span></b><small>${esc(fmtFecha(x.fecha))} ${esc(x.hora || '')}</small></div>
+      ${foto ? `<img class="thumb" src="${esc(foto)}" alt="" loading="lazy">` : ''}
+      <div class="ad-txt"><b>${esc(x.titulo || '')} <span style="font-size:10px;color:var(--gold-500)">[${esc(x.nivel || 'Nacional')}]</span></b><small>${esc(fmtFecha(x.fecha))} ${esc(x.hora || '')}${horarios ? ` · ${horarios} horario${horarios === 1 ? '' : 's'}` : ''}${x.imagen ? ' · con imagen' : ''}</small></div>
       <button type="button" class="btn sm icon" data-action="edit" data-type="agenda" data-id="${esc(x.id)}" aria-label="Editar"><svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg></button>
       <button type="button" class="btn sm icon danger" data-action="del" data-type="agenda" data-id="${esc(x.id)}" aria-label="Eliminar"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg></button>
-    </div>`).join('') : '<p class="muted">Sin actividades.</p>';
+    </div>`;
+  }).join('') : '<p class="muted">Sin actividades.</p>';
 
   const e = $('e_list');
   if (e) e.innerHTML = DB.envivo.length ? DB.envivo.map((v) => `
@@ -1311,6 +1533,47 @@ function renderAdminListas() {
   renderBlockedUsers();
 }
 
+/* Editor de sub-actividades con hora (se guarda en agenda.cronograma). */
+function agregarFilaHorario(hora = '', titulo = '') {
+  const cont = $('a_horarios');
+  if (!cont) return;
+  const row = document.createElement('div');
+  row.className = 'crono-row';
+  row.innerHTML = `
+    <input type="time" class="crono-hora" value="${esc(String(hora || '').slice(0, 5))}" aria-label="Hora de la sub-actividad">
+    <input type="text" class="crono-titulo" maxlength="120" placeholder="Ej: Acto central" value="${esc(titulo || '')}" aria-label="Nombre de la sub-actividad">
+    <button type="button" class="btn sm icon danger crono-del" aria-label="Quitar sub-actividad"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>`;
+  cont.appendChild(row);
+}
+
+function leerCronograma() {
+  const cont = $('a_horarios');
+  if (!cont) return [];
+  return [...cont.querySelectorAll('.crono-row')]
+    .map((row) => ({
+      hora: row.querySelector('.crono-hora')?.value || '',
+      titulo: (row.querySelector('.crono-titulo')?.value || '').trim()
+    }))
+    .filter((x) => x.hora || x.titulo)
+    .sort((a, b) => (a.hora || '99:99').localeCompare(b.hora || '99:99'));
+}
+
+function mostrarImagenAgenda(src) {
+  const wrap = $('a_imgWrap');
+  const prev = $('a_imgPreview');
+  const quitar = $('a_quitarImg');
+  if (!wrap || !prev) return;
+  if (src) {
+    prev.src = src;
+    wrap.hidden = false;
+    if (quitar) quitar.hidden = false;
+  } else {
+    prev.removeAttribute('src');
+    wrap.hidden = true;
+    if (quitar) quitar.hidden = true;
+  }
+}
+
 async function limpiarForm(type) {
   editando[type] = null;
   if (type === 'galeria') {
@@ -1318,32 +1581,38 @@ async function limpiarForm(type) {
     $('g_file').value = '';
     $('g_tipo').value = 'imagen';
     setEtiquetaBoton('g_save', 'Agregar');
-    $('g_cancel').style.display = 'none';
+    $('g_cancel').style.display = '';
   }
   if (type === 'envivo') {
     ['e_titulo', 'e_plat', 'e_url', 'e_desc'].forEach((i) => { $(i).value = ''; });
     $('e_activo').value = 'no';
     setEtiquetaBoton('e_save', 'Agregar');
-    $('e_cancel').style.display = 'none';
+    $('e_cancel').style.display = '';
   }
   if (type === 'agenda') {
     ['a_titulo', 'a_fecha', 'a_hora', 'a_lugar', 'a_link', 'a_desc'].forEach((i) => { $(i).value = ''; });
     $('a_nivel').value = 'Nacional';
+    if ($('a_file')) $('a_file').value = '';
+    if ($('a_horarios')) $('a_horarios').innerHTML = '';
+    quitarImagenAgenda = false;
+    mostrarImagenAgenda('');
     setEtiquetaBoton('a_save', 'Agregar');
-    $('a_cancel').style.display = 'none';
+    $('a_cancel').style.display = '';
   }
   if (type === 'reglamentos') {
     ['r_titulo', 'r_desc', 'r_url', 'r_texto'].forEach((i) => { $(i).value = ''; });
     if ($('r_file')) $('r_file').value = '';
     setEtiquetaBoton('r_save', 'Agregar');
-    $('r_cancel').style.display = 'none';
+    $('r_cancel').style.display = '';
   }
   if (type === 'subapps') {
     ['s_nombre', 's_icono', 's_url'].forEach((i) => { $(i).value = ''; });
     if ($('s_destacado')) $('s_destacado').checked = false;
     setEtiquetaBoton('s_save', 'Agregar');
-    $('s_cancel').style.display = 'none';
+    $('s_cancel').style.display = '';
   }
+  const _sid = sheetPorTipo(type);
+  if (_sid) cerrarSheet(_sid);
 }
 
 function cargarParaEditar(type, id) {
@@ -1378,9 +1647,21 @@ function cargarParaEditar(type, id) {
     $('a_fecha').value = String(it.fecha || '').split(' ')[0];
     $('a_hora').value = it.hora || '';
     $('a_lugar').value = it.lugar || '';
-    $('a_link').value = it.enlace_video || '';
+    $('a_link').value = it.enlace || '';
     $('a_desc').value = it.descripcion || '';
     $('a_nivel').value = it.nivel || 'Nacional';
+
+    const cont = $('a_horarios');
+    if (cont) {
+      cont.innerHTML = '';
+      const lista = normalizarCronograma(it.cronograma);
+      lista.forEach((x) => agregarFilaHorario(x.hora, x.titulo));
+    }
+
+    quitarImagenAgenda = false;
+    if ($('a_file')) $('a_file').value = '';
+    mostrarImagenAgenda(it.imagen ? imgAgenda(it, 480) : '');
+
     setEtiquetaBoton('a_save', 'Actualizar');
     $('a_cancel').style.display = 'inline-flex';
   }
@@ -1404,16 +1685,25 @@ function cargarParaEditar(type, id) {
     $('s_cancel').style.display = 'inline-flex';
   }
 
-  const destinoScroll = { galeria: 'g_save', agenda: 'a_save', envivo: 'e_save', reglamentos: 'r_save', subapps: 's_save' }[type];
-  const card = destinoScroll ? $(destinoScroll) : null;
-  if (card && typeof card.scrollIntoView === 'function') card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const primerCampo = { galeria: 'g_titulo', agenda: 'a_titulo', envivo: 'e_titulo', reglamentos: 'r_titulo', subapps: 's_nombre' }[type];
+  abrirSheetPorTipo(type);
+  if (primerCampo) {
+    setTimeout(() => {
+      const c = $(primerCampo);
+      if (c && typeof c.focus === 'function') c.focus({ preventScroll: true });
+    }, 320);
+  }
 }
 
 const COLECCIONES_PERMITIDAS = new Set(['galeria', 'agenda', 'envivo', 'reglamentos', 'subapps']);
 
 async function eliminarItem(type, id) {
   if (!COLECCIONES_PERMITIDAS.has(type) || !id) return;
-  if (!confirm('¿Eliminar este elemento?')) return;
+  const ok = await pedirConfirmacion(
+    '¿Eliminar este elemento?',
+    'Se quitará de forma permanente. Esta acción no se puede deshacer.'
+  );
+  if (!ok) return;
   try {
     await pb.collection(type).delete(id);
     await cargarDatos();
@@ -1426,6 +1716,11 @@ async function eliminarItem(type, id) {
 }
 
 async function guardarGaleria() {
+  if (!editando.galeria && DB.galeria.length >= GALERIA_MAX) {
+    toast(`La galería admite máximo ${GALERIA_MAX} elementos. Elimina uno antes de subir otro.`, 'err');
+    return;
+  }
+
   const titulo = $('g_titulo').value.trim();
   const url = $('g_url').value.trim();
   let archivo = $('g_file').files[0];
@@ -1463,19 +1758,38 @@ async function guardarAgenda() {
   const fecha = $('a_fecha').value;
   if (!titulo || !fecha) { toast('Escribe título y fecha', 'err'); return; }
 
-  const payload = {
-    titulo,
-    fecha,
-    hora: $('a_hora').value,
-    nivel: $('a_nivel').value,
-    lugar: $('a_lugar').value.trim(),
-    enlace_video: $('a_link') ? $('a_link').value.trim() : '',
-    descripcion: $('a_desc').value.trim()
-  };
+  const cronograma = leerCronograma();
+  let archivo = $('a_file') ? $('a_file').files[0] : null;
+
+  if (archivo) {
+    if (!archivo.type.startsWith('image/')) {
+      toast('La imagen debe ser JPG, PNG o WEBP', 'err');
+      return;
+    }
+    if (archivo.size > 5 * 1024 * 1024) {
+      toast('La imagen supera los 5 MB permitidos', 'err');
+      return;
+    }
+    const original = archivo;
+    archivo = await optimizarImagen(archivo);
+    if (archivo !== original) toast('Imagen optimizada para carga rápida');
+  }
+
+  const fd = new FormData();
+  fd.append('titulo', titulo);
+  fd.append('fecha', fecha);
+  fd.append('hora', $('a_hora').value || (cronograma[0] && cronograma[0].hora) || '');
+  fd.append('nivel', $('a_nivel').value);
+  fd.append('lugar', $('a_lugar').value.trim());
+  fd.append('enlace', $('a_link') ? $('a_link').value.trim() : '');
+  fd.append('descripcion', $('a_desc').value.trim());
+  fd.append('cronograma', JSON.stringify(cronograma));
+  if (archivo) fd.append('imagen', archivo);
+  else if (editando.agenda && quitarImagenAgenda) fd.append('imagen', '');
 
   try {
-    if (editando.agenda) await pb.collection('agenda').update(editando.agenda, payload);
-    else await pb.collection('agenda').create(payload);
+    if (editando.agenda) await pb.collection('agenda').update(editando.agenda, fd);
+    else await pb.collection('agenda').create(fd);
     await cargarDatos();
     renderTodo();
     await limpiarForm('agenda');
@@ -1813,7 +2127,42 @@ function enlazarEventos() {
 
   /* admin */
   $('g_save').addEventListener('click', guardarGaleria);
+  $('galeriaAvisoBtn').addEventListener('click', () => {
+    irAdminSeccion('galeria');
+    limpiarForm('galeria');
+    abrirSheetPorTipo('galeria');
+    setTimeout(() => { const t = $('g_titulo'); if (t) t.focus({ preventScroll: true }); }, 350);
+  });
   $('a_save').addEventListener('click', guardarAgenda);
+  $('a_addHora').addEventListener('click', () => agregarFilaHorario('', ''));
+  $('a_horarios').addEventListener('click', (e) => {
+    const del = e.target.closest('.crono-del');
+    if (del) del.closest('.crono-row')?.remove();
+  });
+  $('a_file').addEventListener('change', () => {
+    const f = $('a_file').files[0];
+    const prev = $('a_imgPreview');
+    if (!f || !prev) return;
+    if (!f.type.startsWith('image/')) {
+      toast('Selecciona una imagen (JPG, PNG o WEBP)', 'err');
+      $('a_file').value = '';
+      return;
+    }
+    if (f.size > 5 * 1024 * 1024) {
+      toast('La imagen supera los 5 MB permitidos', 'err');
+      $('a_file').value = '';
+      return;
+    }
+    quitarImagenAgenda = false;
+    prev.src = URL.createObjectURL(f);
+    $('a_imgWrap').hidden = false;
+    $('a_quitarImg').hidden = false;
+  });
+  $('a_quitarImg').addEventListener('click', () => {
+    quitarImagenAgenda = true;
+    $('a_file').value = '';
+    mostrarImagenAgenda('');
+  });
   $('e_save').addEventListener('click', guardarEnVivo);
   $('r_save').addEventListener('click', guardarReglamento);
   $('s_save').addEventListener('click', guardarSubapp);
@@ -1821,6 +2170,44 @@ function enlazarEventos() {
 
   [['g_cancel', 'galeria'], ['a_cancel', 'agenda'], ['e_cancel', 'envivo'], ['r_cancel', 'reglamentos'], ['s_cancel', 'subapps']]
     .forEach(([id, tipo]) => $(id).addEventListener('click', () => limpiarForm(tipo)));
+
+  /* navegación del dashboard (tiles, paneles, sheets, confirmación) */
+  $('adminTiles').addEventListener('click', (e) => {
+    const tile = e.target.closest('[data-admin-seccion]');
+    if (tile) irAdminSeccion(tile.dataset.adminSeccion);
+  });
+  document.querySelectorAll('[data-back-admin]').forEach((b) => b.addEventListener('click', volverAdmin));
+  document.querySelectorAll('[data-admin-add]').forEach((b) => b.addEventListener('click', () => {
+    const tipo = b.dataset.adminAdd;
+    limpiarForm(tipo);
+    abrirSheetPorTipo(tipo);
+  }));
+  document.querySelectorAll('[data-close-sheet]').forEach((b) => b.addEventListener('click', (e) => {
+    const overlay = b.closest('.sheet-overlay');
+    if (overlay) cerrarSheet(overlay.id);
+  }));
+  document.querySelectorAll('.sheet-overlay').forEach((ov) => {
+    ov.addEventListener('click', (e) => {
+      if (e.target === ov) cerrarSheet(ov.id);
+    });
+  });
+  $('confirmOk').addEventListener('click', () => {
+    if (confirmarResolver) { const r = confirmarResolver; confirmarResolver = null; r(true); }
+    cerrarSheet('confirmSheet');
+  });
+  $('confirmCancel').addEventListener('click', () => {
+    if (confirmarResolver) { const r = confirmarResolver; confirmarResolver = null; r(false); }
+    cerrarSheet('confirmSheet');
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const sheet = document.querySelector('.sheet-overlay.show');
+    if (!sheet) return;
+    if (sheet.id === 'confirmSheet' && confirmarResolver) {
+      const r = confirmarResolver; confirmarResolver = null; r(false);
+    }
+    cerrarSheet(sheet.id);
+  });
 
   $('btnEnableNotifications').addEventListener('click', activarNotificaciones);
 
@@ -2087,6 +2474,8 @@ async function registrarUsuario(e) {
 function cerrarSesion() {
   pb.authStore.clear();
   cerrarTodosLosModales();
+  cerrarSheets();
+  volverAdmin();
   limpiarSesionUI();
   $('authError').classList.remove('show');
   toast('Sesión cerrada');
@@ -2184,6 +2573,7 @@ function renderTodo() {
   renderCarrusel();
   renderEnVivo();
   if (isAdmin) renderAdminListas();
+  renderAvisoGaleria();
 }
 
 async function recargarTodo() {
