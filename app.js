@@ -119,23 +119,34 @@ function fmtCreado(iso) {
   return isNaN(d.getTime()) ? '' : fechaFmt.format(d);
 }
 
-function hace2h() {
-  return new Date(Date.now() - 2 * 60 * 60 * 1000);
+function hace12h() {
+  return new Date(Date.now() - 12 * 60 * 60 * 1000);
 }
 
+/* Fecha/hora más tardía entre la actividad y sus sub-actividades.
+   Se usa para determinar cuándo expira (12 horas después). */
 function fechaDe(a) {
   if (!a || !a.fecha) return null;
-  const horas = [a.hora, ...normalizarCronograma(a.cronograma).map((x) => x.hora)]
-    .map((h) => String(h || '').slice(0, 5))
-    .filter((h) => /^\d{2}:\d{2}$/.test(h))
-    .sort();
-  const hora = horas.length ? horas[horas.length - 1] : '00:00';
-  const d = new Date(`${String(a.fecha).split(' ')[0]}T${hora}:00`);
-  return isNaN(d) ? null : d;
+  const fMain = String(a.fecha).split(' ')[0];
+  const parse = (f, h) => {
+    if (!f) return null;
+    const hh = /^\d{2}:\d{2}$/.test(String(h || '')) ? String(h).slice(0, 5) : '00:00';
+    const t = new Date(`${f}T${hh}:00`).getTime();
+    return isNaN(t) ? null : t;
+  };
+  const tiempos = [];
+  const tm = parse(fMain, a.hora);
+  if (tm != null) tiempos.push(tm);
+  normalizarCronograma(a.cronograma).forEach((x) => {
+    const t = parse(x.fecha || fMain, x.hora);
+    if (t != null) tiempos.push(t);
+  });
+  if (!tiempos.length) return null;
+  return new Date(Math.max(...tiempos));
 }
 
 function vigentes(lista) {
-  const limite = hace2h();
+  const limite = hace12h();
   return lista.filter((a) => {
     const d = fechaDe(a);
     return d && d >= limite;
@@ -506,9 +517,15 @@ function renderEventoFab() {
 
 function normalizarCronograma(valor) {
   const limpia = (lista) => (Array.isArray(lista) ? lista : [])
-    .filter((x) => x && (x.hora || x.titulo))
-    .map((x) => ({ hora: String(x.hora || '').slice(0, 5), titulo: String(x.titulo || '').slice(0, 120) }))
-    .sort((a, b) => (a.hora || '99:99').localeCompare(b.hora || '99:99'));
+    .filter((x) => x && (x.titulo || x.fecha || x.hora || x.lugar || x.descripcion))
+    .map((x) => ({
+      titulo: String(x.titulo || '').slice(0, 120),
+      fecha: String(x.fecha || '').slice(0, 10),
+      hora: String(x.hora || '').slice(0, 5),
+      lugar: String(x.lugar || '').slice(0, 160),
+      descripcion: String(x.descripcion || '').slice(0, 300)
+    }))
+    .sort((a, b) => (`${a.fecha || ''} ${a.hora || '99:99'}`).localeCompare(`${b.fecha || ''} ${b.hora || '99:99'}`));
   if (Array.isArray(valor)) return limpia(valor);
   if (typeof valor === 'string' && valor.trim()) {
     try { return limpia(JSON.parse(valor)); } catch { return []; }
@@ -524,7 +541,7 @@ function imgAgenda(a, size = 480) {
 function itemAgenda(a, conFecha) {
   const linkVideo = a.enlace ? safeUrl(a.enlace) : null;
   const botonVideo = linkVideo ? `
-    <div style="margin-top: 15px;">
+    <div style="margin-top: 6px;">
       <a href="${esc(linkVideo)}" target="_blank" rel="noopener noreferrer" class="btn sm primary" style="display: inline-flex; align-items: center; gap: 8px; text-decoration: none;">
         <svg class="ico" aria-hidden="true"><use href="#i-video"/></svg> Unirse a Videoconferencia
       </a>
@@ -537,10 +554,24 @@ function itemAgenda(a, conFecha) {
         <li><span class="ag-hora">${esc(x.hora || '—')}</span><span>${esc(x.titulo || '')}</span></li>`).join('')}
       </ul>`
     : '';
+  const subDetalle = cronograma.length
+    ? `<div class="ag-sub-list">${cronograma.map((x) => `
+        <div class="ag-sub">
+          <div class="ag-sub-head">
+            <b>${esc(x.titulo || 'Sin título')}</b>
+            ${x.fecha ? `<span>${esc(fmtFecha(x.fecha))}</span>` : ''}
+            ${x.hora ? `<span>${esc(x.hora)}</span>` : ''}
+          </div>
+          ${x.lugar ? `<div class="ag-sub-lugar"><svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg>${esc(x.lugar)}</div>` : ''}
+          ${x.descripcion ? `<p>${esc(x.descripcion)}</p>` : ''}
+        </div>`).join('')}</div>`
+    : '';
   const imagen = imgAgenda(a, 480);
+  const imagenGrande = imgAgenda(a, 960);
+  const hayDetalle = !!(imagenGrande || subDetalle || botonVideo || a.descripcion);
 
   return `
-    <div class="ag-item${imagen ? ' has-img' : ''}">
+    <div class="ag-item${imagen ? ' has-img' : ''}" data-agenda-id="${esc(a.id)}" role="button" tabindex="0" aria-expanded="false">
       <div class="ag-date">
         <b>${esc(String(a.fecha || '').split(' ')[0].split('-')[2] || '--')}</b>
         <small>${mesCorto(a.fecha)}</small>
@@ -553,11 +584,16 @@ function itemAgenda(a, conFecha) {
           ${a.lugar ? `<span><svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg>${esc(a.lugar)}</span>` : ''}
           ${!conFecha ? `<span><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg>${esc(a.nivel || 'Nacional')}</span>` : ''}
         </div>
-        ${conFecha && a.descripcion ? `<p>${esc(a.descripcion)}</p>` : ''}
         ${horarioHtml}
-        ${botonVideo}
+        ${hayDetalle ? `<span class="ag-toggle"><svg class="ico" aria-hidden="true"><use href="#i-caret"/></svg> Ver detalle</span>` : ''}
       </div>
       ${imagen ? `<img class="ag-thumb" src="${esc(imagen)}" alt="${esc(a.titulo || 'Imagen de la actividad')}" loading="lazy" width="112" height="112">` : ''}
+      <div class="ag-detail">
+        ${imagenGrande ? `<img class="ag-detail-img" src="${esc(imagenGrande)}" alt="${esc(a.titulo || '')}" loading="lazy">` : ''}
+        ${a.descripcion ? `<p class="ag-detail-desc">${esc(a.descripcion)}</p>` : ''}
+        ${subDetalle}
+        ${botonVideo}
+      </div>
     </div>`;
 }
 
@@ -1534,16 +1570,42 @@ function renderAdminListas() {
 }
 
 /* Editor de sub-actividades con hora (se guarda en agenda.cronograma). */
-function agregarFilaHorario(hora = '', titulo = '') {
+function renumerarYEstadoCronograma() {
+  const cont = $('a_horarios');
+  if (!cont) return;
+  const rows = [...cont.querySelectorAll('.crono-row')];
+  rows.forEach((r, i) => {
+    const n = r.querySelector('.crono-num');
+    if (n) n.textContent = `Sub-actividad ${i + 1}`;
+  });
+  const btn = $('a_addHora');
+  if (btn) {
+    const lleno = rows.length >= 5;
+    btn.disabled = lleno;
+    btn.style.opacity = lleno ? '0.5' : '';
+    btn.title = lleno ? 'Máximo 5 sub-actividades' : '';
+  }
+}
+
+function agregarFilaHorario(datos = {}) {
   const cont = $('a_horarios');
   if (!cont) return;
   const row = document.createElement('div');
   row.className = 'crono-row';
   row.innerHTML = `
-    <input type="time" class="crono-hora" value="${esc(String(hora || '').slice(0, 5))}" aria-label="Hora de la sub-actividad">
-    <input type="text" class="crono-titulo" maxlength="120" placeholder="Ej: Acto central" value="${esc(titulo || '')}" aria-label="Nombre de la sub-actividad">
-    <button type="button" class="btn sm icon danger crono-del" aria-label="Quitar sub-actividad"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>`;
+    <div class="crono-row-head">
+      <span class="crono-num">Sub-actividad</span>
+      <button type="button" class="btn sm icon danger crono-del" aria-label="Quitar sub-actividad"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <input type="text" class="crono-titulo" maxlength="120" placeholder="Título de la sub-actividad" value="${esc(datos.titulo || '')}">
+    <div class="crono-grid">
+      <div><label>Fecha</label><input type="date" class="crono-fecha" value="${esc(datos.fecha || (($('a_fecha') && $('a_fecha').value) || ''))}"></div>
+      <div><label>Hora</label><input type="time" class="crono-hora" value="${esc(datos.hora || '')}"></div>
+    </div>
+    <input type="text" class="crono-lugar" maxlength="160" placeholder="Lugar" value="${esc(datos.lugar || '')}">
+    <textarea class="crono-desc" maxlength="300" rows="2" placeholder="Breve descripción">${esc(datos.descripcion || '')}</textarea>`;
   cont.appendChild(row);
+  renumerarYEstadoCronograma();
 }
 
 function leerCronograma() {
@@ -1551,11 +1613,15 @@ function leerCronograma() {
   if (!cont) return [];
   return [...cont.querySelectorAll('.crono-row')]
     .map((row) => ({
+      titulo: (row.querySelector('.crono-titulo')?.value || '').trim(),
+      fecha: row.querySelector('.crono-fecha')?.value || '',
       hora: row.querySelector('.crono-hora')?.value || '',
-      titulo: (row.querySelector('.crono-titulo')?.value || '').trim()
+      lugar: (row.querySelector('.crono-lugar')?.value || '').trim(),
+      descripcion: (row.querySelector('.crono-desc')?.value || '').trim()
     }))
-    .filter((x) => x.hora || x.titulo)
-    .sort((a, b) => (a.hora || '99:99').localeCompare(b.hora || '99:99'));
+    .filter((x) => x.titulo || x.fecha || x.hora || x.lugar || x.descripcion)
+    .slice(0, 5)
+    .sort((a, b) => (`${a.fecha || ''} ${a.hora || '99:99'}`).localeCompare(`${b.fecha || ''} ${b.hora || '99:99'}`));
 }
 
 function mostrarImagenAgenda(src) {
@@ -1655,7 +1721,8 @@ function cargarParaEditar(type, id) {
     if (cont) {
       cont.innerHTML = '';
       const lista = normalizarCronograma(it.cronograma);
-      lista.forEach((x) => agregarFilaHorario(x.hora, x.titulo));
+      lista.forEach((x) => agregarFilaHorario(x));
+      renumerarYEstadoCronograma();
     }
 
     quitarImagenAgenda = false;
@@ -1977,6 +2044,14 @@ function enlazarEventos() {
   $('btnBack').addEventListener('click', goBack);
 
   document.addEventListener('click', (e) => {
+    const agItem = e.target.closest('.ag-item');
+    if (agItem) {
+      if (e.target.closest('a, button, input, textarea, select')) return;
+      const abierto = agItem.classList.toggle('open');
+      agItem.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+      return;
+    }
+
     const goto = e.target.closest('[data-goto]');
     if (goto) { go(goto.dataset.goto); return; }
 
@@ -2029,12 +2104,16 @@ function enlazarEventos() {
       if (document.querySelector('.modal-overlay.show')) { cerrarTodosLosModales(); return; }
       cerrarMenu();
     }
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-goto],[role="button"].nav-item,.gal-card')) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-goto],[role="button"].nav-item,.gal-card,.ag-item')) {
       e.preventDefault();
       if (e.target.dataset.goto) go(e.target.dataset.goto);
       else if (e.target.dataset.gal !== undefined) abrirLightbox(Number(e.target.dataset.gal));
       else if (e.target.dataset.link) window.location.href = e.target.dataset.link;
       else if (e.target.dataset.subapp) abrirSubapp(e.target.dataset.subapp);
+      else if (e.target.classList.contains('ag-item')) {
+        const abierto = e.target.classList.toggle('open');
+        e.target.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+      }
     }
   });
 
@@ -2134,10 +2213,14 @@ function enlazarEventos() {
     setTimeout(() => { const t = $('g_titulo'); if (t) t.focus({ preventScroll: true }); }, 350);
   });
   $('a_save').addEventListener('click', guardarAgenda);
-  $('a_addHora').addEventListener('click', () => agregarFilaHorario('', ''));
+  $('a_addHora').addEventListener('click', () => {
+    const actuales = ($('a_horarios')?.querySelectorAll('.crono-row').length) || 0;
+    if (actuales >= 5) { toast('Máximo 5 sub-actividades por actividad', 'err'); return; }
+    agregarFilaHorario();
+  });
   $('a_horarios').addEventListener('click', (e) => {
     const del = e.target.closest('.crono-del');
-    if (del) del.closest('.crono-row')?.remove();
+    if (del) { del.closest('.crono-row')?.remove(); renumerarYEstadoCronograma(); }
   });
   $('a_file').addEventListener('change', () => {
     const f = $('a_file').files[0];
