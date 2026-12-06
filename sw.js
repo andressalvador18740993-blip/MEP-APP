@@ -7,7 +7,7 @@
      Eso protege el realtime (SSE) y las descargas de /api/files/.
    ========================================================================== */
 
-const VERSION = 'mep-v36';
+const VERSION = 'mep-v37';
 const STATIC_CACHE = 'mep-static-' + VERSION;
 const RUNTIME_CACHE = 'mep-runtime-' + VERSION;
 const MAX_ESTATICOS = 90;
@@ -29,7 +29,16 @@ const PRECACHE = [
   '/icon-192.png',
   '/icon-512.png',
   '/icon-maskable-512.png',
-  '/icon-inicio.png'
+  '/icon-inicio.png',
+  '/icon-galeria.png',
+  '/icon-agenda.png',
+  '/icon-reglamentos.png',
+  '/icon-estatutos.png',
+  '/icon-etica.png',
+  '/icon-envivo.png',
+  '/icon-chat.png',
+  '/icon-intranet.png',
+  '/icon-panel.png'
 ];
 
 /* ------------------------------------------------------------- instalación */
