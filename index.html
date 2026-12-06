@@ -564,6 +564,9 @@ body.sheet-open{overflow:hidden}
 @media(min-width:1024px){
   .admin-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+
+/* ---- icono de inicio personalizado (máscara tiñe con currentColor) ---- */
+.nav-ico{background:currentColor;-webkit-mask:url('icon-inicio.png') center/contain no-repeat;mask:url('icon-inicio.png') center/contain no-repeat;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-position:center;mask-position:center;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
 </style>
 </head>
 <body>
@@ -656,7 +659,7 @@ body.sheet-open{overflow:hidden}
       </div>
       <div class="nav-body">
         <div class="nav-item" data-view="inicio">
-          <svg class="ico"><use href="#i-home"/></svg>
+          <span class="ico nav-ico" aria-hidden="true"></span>
           <span class="label">Inicio</span>
         </div>
         <div class="nav-item" data-view="galeria">
