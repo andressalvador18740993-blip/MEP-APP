@@ -591,6 +591,7 @@ body.sheet-open{overflow:hidden}
 
 /* ---- orden de combate ---- */
 .orden-card{position:relative;background:linear-gradient(160deg,rgba(26,11,48,.78),rgba(12,3,26,.9));border:1px solid var(--glass-border-subtle);border-radius:var(--r-lg);padding:24px;margin-bottom:22px;box-shadow:var(--shadow-card)}
+.orden-img{width:100%;max-height:70vh;object-fit:contain;display:block;margin:-24px -24px 20px;width:calc(100% + 48px);border-radius:var(--r-lg) var(--r-lg) 0 0;background:rgba(0,0,0,.35);border-bottom:1px solid var(--glass-border-subtle)}
 .orden-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:5px;background:linear-gradient(180deg,var(--gold-400),var(--gold-600));box-shadow:0 0 16px var(--gold-400);border-radius:var(--r-lg) 0 0 var(--r-lg)}
 .orden-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
 .orden-nro{display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--gold-300),var(--gold-600));color:var(--purple-950);font-weight:900;font-size:12px;letter-spacing:.06em;padding:4px 10px;border-radius:var(--r-full);box-shadow:0 4px 12px rgba(255,183,0,.35)}
@@ -1259,6 +1260,13 @@ body.sheet-open{overflow:hidden}
           <label>Descripción / Objetivo</label><textarea id="o_desc" placeholder="Objetivo de la orden…"></textarea>
           <label>Instrucciones</label><textarea id="o_instr" placeholder="Instrucciones generales…"></textarea>
           <label>Enlace de Videoconferencia (opcional)</label><input id="o_link" placeholder="https://zoom.us/j/...">
+
+          <label>Imagen del documento (opcional, máx. 5 MB)</label>
+          <input type="file" id="o_file" accept="image/*">
+          <div class="img-preview-wrap" id="o_imgWrap" hidden>
+            <img id="o_imgPreview" alt="Vista previa de la imagen del documento">
+            <button type="button" class="btn sm danger" id="o_quitarImg">Quitar imagen</button>
+          </div>
 
           <div class="crono-editor">
             <div class="crono-head">
