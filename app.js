@@ -73,6 +73,7 @@ let currentView = null;
 let subappActual = null;
 let cargado = false;
 let quitarImagenAgenda = false;
+let quitarImagenOrden = false;
 let adminSeccion = null;
 let confirmarResolver = null;
 
@@ -540,6 +541,11 @@ function imgAgenda(a, size = 480) {
   try { return `${pb.files.getUrl(a, a.imagen)}?thumb=${size}x0`; } catch { return ''; }
 }
 
+function imgOrden(o, size = 960) {
+  if (!o || !o.imagen) return '';
+  try { return `${pb.files.getUrl(o, o.imagen)}?thumb=${size}x0`; } catch { return ''; }
+}
+
 function itemAgenda(a, conFecha) {
   const linkVideo = a.enlace ? safeUrl(a.enlace) : null;
   const botonVideo = linkVideo ? `
@@ -667,8 +673,14 @@ function itemOrden(o) {
     ? `<ul class="orden-participantes">${participantes.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`
     : '';
 
+  const imagen = imgOrden(o, 960);
+  const imagenSrcset = imagen
+    ? `${esc(imgOrden(o, 480))} 480w, ${esc(imgOrden(o, 960))} 960w, ${esc(imgOrden(o, 1600))} 1600w`
+    : '';
+
   return `
     <article class="orden-card">
+      ${imagen ? `<img class="orden-img" src="${esc(imagen)}" srcset="${imagenSrcset}" sizes="(max-width: 640px) 100vw, 960px" alt="${esc(o.titulo || 'Orden de combate')}" loading="eager">` : ''}
       <div class="orden-head">
         ${o.numero ? `<span class="orden-nro">${esc(o.numero)}</span>` : ''}
         <h3>${esc(o.titulo || 'Orden de combate')}</h3>
@@ -1773,6 +1785,22 @@ function mostrarImagenAgenda(src) {
   }
 }
 
+function mostrarImagenOrden(src) {
+  const wrap = $('o_imgWrap');
+  const prev = $('o_imgPreview');
+  const quitar = $('o_quitarImg');
+  if (!wrap || !prev) return;
+  if (src) {
+    prev.src = src;
+    wrap.hidden = false;
+    if (quitar) quitar.hidden = false;
+  } else {
+    prev.removeAttribute('src');
+    wrap.hidden = true;
+    if (quitar) quitar.hidden = true;
+  }
+}
+
 async function limpiarForm(type) {
   editando[type] = null;
   if (type === 'galeria') {
@@ -1814,6 +1842,9 @@ async function limpiarForm(type) {
     ['o_numero', 'o_titulo', 'o_fecha', 'o_link', 'o_cita_autor'].forEach((i) => { if ($(i)) $(i).value = ''; });
     ['o_desc', 'o_instr', 'o_participantes', 'o_cita'].forEach((i) => { if ($(i)) $(i).value = ''; });
     if ($('o_momentos')) $('o_momentos').innerHTML = '';
+    if ($('o_file')) $('o_file').value = '';
+    quitarImagenOrden = false;
+    mostrarImagenOrden('');
     setEtiquetaBoton('o_save', 'Agregar');
     $('o_cancel').style.display = '';
   }
@@ -1907,6 +1938,9 @@ function cargarParaEditar(type, id) {
       contM.innerHTML = '';
       normalizarMomentos(it.momentos).forEach((m) => agregarFilaMomento(m));
     }
+    quitarImagenOrden = false;
+    if ($('o_file')) $('o_file').value = '';
+    mostrarImagenOrden(it.imagen ? imgOrden(it, 480) : '');
     setEtiquetaBoton('o_save', 'Actualizar');
     $('o_cancel').style.display = 'inline-flex';
   }
@@ -2029,22 +2063,38 @@ async function guardarOrden() {
   const titulo = $('o_titulo').value.trim();
   if (!titulo) { toast('Escribe un título', 'err'); return; }
 
-  const payload = {
-    numero: $('o_numero').value.trim(),
-    titulo,
-    descripcion: $('o_desc').value.trim(),
-    instrucciones: $('o_instr').value.trim(),
-    fecha: $('o_fecha').value.trim(),
-    enlace: $('o_link') ? $('o_link').value.trim() : '',
-    momentos: leerMomentos(),
-    participantes: $('o_participantes').value.trim(),
-    cita: $('o_cita').value.trim(),
-    cita_autor: $('o_cita_autor').value.trim()
-  };
+  let archivo = $('o_file') ? $('o_file').files[0] : null;
+  if (archivo) {
+    if (!archivo.type.startsWith('image/')) {
+      toast('La imagen debe ser JPG, PNG o WEBP', 'err');
+      return;
+    }
+    if (archivo.size > 5 * 1024 * 1024) {
+      toast('La imagen supera los 5 MB permitidos', 'err');
+      return;
+    }
+    const original = archivo;
+    archivo = await optimizarImagen(archivo);
+    if (archivo !== original) toast('Imagen optimizada para carga rápida');
+  }
+
+  const fd = new FormData();
+  fd.append('numero', $('o_numero').value.trim());
+  fd.append('titulo', titulo);
+  fd.append('descripcion', $('o_desc').value.trim());
+  fd.append('instrucciones', $('o_instr').value.trim());
+  fd.append('fecha', $('o_fecha').value.trim());
+  fd.append('enlace', $('o_link') ? $('o_link').value.trim() : '');
+  fd.append('momentos', JSON.stringify(leerMomentos()));
+  fd.append('participantes', $('o_participantes').value.trim());
+  fd.append('cita', $('o_cita').value.trim());
+  fd.append('cita_autor', $('o_cita_autor').value.trim());
+  if (archivo) fd.append('imagen', archivo);
+  else if (editando.orden_combate && quitarImagenOrden) fd.append('imagen', '');
 
   try {
-    if (editando.orden_combate) await pb.collection('orden_combate').update(editando.orden_combate, payload);
-    else await pb.collection('orden_combate').create(payload);
+    if (editando.orden_combate) await pb.collection('orden_combate').update(editando.orden_combate, fd);
+    else await pb.collection('orden_combate').create(fd);
     await cargarDatos();
     renderTodo();
     await limpiarForm('orden_combate');
@@ -2451,6 +2501,30 @@ function enlazarEventos() {
   $('o_momentos').addEventListener('click', (e) => {
     const del = e.target.closest('.m-del');
     if (del) { del.closest('.m-row')?.remove(); renumerarMomentos(); }
+  });
+  $('o_file').addEventListener('change', () => {
+    const f = $('o_file').files[0];
+    const prev = $('o_imgPreview');
+    if (!f || !prev) return;
+    if (!f.type.startsWith('image/')) {
+      toast('Selecciona una imagen (JPG, PNG o WEBP)', 'err');
+      $('o_file').value = '';
+      return;
+    }
+    if (f.size > 5 * 1024 * 1024) {
+      toast('La imagen supera los 5 MB permitidos', 'err');
+      $('o_file').value = '';
+      return;
+    }
+    quitarImagenOrden = false;
+    prev.src = URL.createObjectURL(f);
+    $('o_imgWrap').hidden = false;
+    $('o_quitarImg').hidden = false;
+  });
+  $('o_quitarImg').addEventListener('click', () => {
+    quitarImagenOrden = true;
+    $('o_file').value = '';
+    mostrarImagenOrden('');
   });
 
   [['g_cancel', 'galeria'], ['a_cancel', 'agenda'], ['e_cancel', 'envivo'], ['r_cancel', 'reglamentos'], ['s_cancel', 'subapps'], ['o_cancel', 'orden_combate']]
