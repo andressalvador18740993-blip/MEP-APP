@@ -57,9 +57,9 @@ const VENEZUELA_DATA = {
 };
 
 /* ----------------------------------------------------------------- estado */
-const DB = { galeria: [], agenda: [], reglamentos: [], envivo: [], subapps: [], directorio: [] };
-const VIEWS = ['galeria', 'inicio', 'subapp', 'agenda', 'reglamentos', 'envivo', 'chat', 'intranet', 'admin'];
-const editando = { galeria: null, envivo: null, agenda: null, reglamentos: null, subapps: null };
+const DB = { galeria: [], agenda: [], reglamentos: [], envivo: [], subapps: [], orden_combate: [], directorio: [] };
+const VIEWS = ['galeria', 'inicio', 'subapp', 'agenda', 'reglamentos', 'envivo', 'orden_combate', 'chat', 'intranet', 'admin'];
+const editando = { galeria: null, envivo: null, agenda: null, reglamentos: null, subapps: null, orden_combate: null };
 
 /* La galería admite un máximo de 6 elementos (imágenes + videos) y se
    recuerda actualizarla cada 15 días. El mismo tope se aplica en el
@@ -282,12 +282,13 @@ function cerrarTodosLosModales() {
 /* --------------------------------------------------------------- datos */
 async function cargarDatos() {
   try {
-    const [galeria, agenda, reglamentos, envivo, subapps] = await Promise.all([
+    const [galeria, agenda, reglamentos, envivo, subapps, ordenes] = await Promise.all([
       pb.collection('galeria').getFullList({ sort: '-fecha,-created' }),
       pb.collection('agenda').getFullList({ sort: 'fecha,hora' }),
       pb.collection('reglamentos').getFullList({ sort: 'titulo' }),
       pb.collection('envivo').getFullList({ sort: '-created' }),
-      pb.collection('subapps').getFullList({ sort: 'nombre' })
+      pb.collection('subapps').getFullList({ sort: 'nombre' }),
+      pb.collection('orden_combate').getFullList({ sort: '-created' })
     ]);
 
     DB.galeria = galeria.map((r) => ({
@@ -304,6 +305,7 @@ async function cargarDatos() {
 
     DB.envivo = envivo.map((r) => ({ ...r }));
     DB.subapps = subapps.map((r) => ({ ...r }));
+    DB.orden_combate = ordenes.map((r) => ({ ...r }));
 
     try {
       DB.directorio = await pb.collection('directorio').getFullList({ sort: 'nombre' });
@@ -622,6 +624,85 @@ function renderAgenda() {
     const cont = $('agendaList' + nivel)?.querySelector('.agenda-container');
     if (cont) cont.innerHTML = lista.length ? lista.map((a) => itemAgenda(a, true)).join('') : vacio;
   });
+}
+
+/* ----------------------------------------------------- orden de combate */
+function normalizarMomentos(valor) {
+  const limpia = (lista) => (Array.isArray(lista) ? lista : [])
+    .filter((x) => x && (x.titulo || x.horario || x.actividades))
+    .map((x) => ({
+      horario: String(x.horario || '').slice(0, 120),
+      titulo: String(x.titulo || '').slice(0, 160),
+      actividades: String(x.actividades || '').split('\n').map((l) => l.trim()).filter(Boolean)
+    }));
+  if (Array.isArray(valor)) return limpia(valor);
+  if (typeof valor === 'string' && valor.trim()) {
+    try { return limpia(JSON.parse(valor)); } catch { return []; }
+  }
+  return [];
+}
+
+function normalizarParticipantes(valor) {
+  if (Array.isArray(valor)) return valor.map((x) => String(x || '').trim()).filter(Boolean);
+  return String(valor || '').split('\n').map((l) => l.trim()).filter(Boolean);
+}
+
+function itemOrden(o) {
+  const momentos = normalizarMomentos(o.momentos);
+  const participantes = normalizarParticipantes(o.participantes);
+  const enlace = o.enlace ? safeUrl(o.enlace) : null;
+
+  const momentosHtml = momentos.length
+    ? `<div class="orden-momentos">${momentos.map((m) => `
+        <div class="orden-momento">
+          <div class="orden-momento-head">
+            <b>${esc(m.titulo || 'Momento')}</b>
+            ${m.horario ? `<span>${esc(m.horario)}</span>` : ''}
+          </div>
+          ${m.actividades.length ? `<ul>${m.actividades.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}
+        </div>`).join('')}</div>`
+    : '';
+
+  const participantesHtml = participantes.length
+    ? `<ul class="orden-participantes">${participantes.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`
+    : '';
+
+  return `
+    <article class="orden-card">
+      <div class="orden-head">
+        ${o.numero ? `<span class="orden-nro">${esc(o.numero)}</span>` : ''}
+        <h3>${esc(o.titulo || 'Orden de combate')}</h3>
+      </div>
+      ${o.fecha ? `<div class="orden-fecha"><svg class="ico" aria-hidden="true"><use href="#i-calendar"/></svg>${esc(o.fecha)}</div>` : ''}
+      ${o.descripcion ? `<p class="orden-desc">${esc(o.descripcion)}</p>` : ''}
+      ${o.instrucciones ? `<p class="orden-instr">${esc(o.instrucciones)}</p>` : ''}
+      ${momentosHtml}
+      ${participantes.length ? `<div class="orden-part"><h4>Participantes y estructuras</h4>${participantesHtml}</div>` : ''}
+      ${enlace ? `<div style="margin-top:16px"><a href="${esc(enlace)}" target="_blank" rel="noopener noreferrer" class="btn sm primary"><svg class="ico" aria-hidden="true"><use href="#i-video"/></svg> Unirse a la Videoconferencia</a></div>` : ''}
+      ${o.cita ? `<blockquote class="orden-cita"><p>${esc(o.cita)}</p>${o.cita_autor ? `<cite>${esc(o.cita_autor)}</cite>` : ''}</blockquote>` : ''}
+    </article>`;
+}
+
+function renderOrden() {
+  const actual = $('ordenActual');
+  if (actual) {
+    const ultima = DB.orden_combate[0];
+    actual.innerHTML = ultima
+      ? itemOrden(ultima)
+      : '<div class="empty"><span class="em"><svg class="ico ico-2xl" aria-hidden="true"><use href="#i-broadcast"/></svg></span><h3>Sin órdenes</h3><p>Aún no hay órdenes de combate publicadas.</p></div>';
+  }
+  const historial = $('ordenHistorial');
+  if (historial) {
+    const previas = DB.orden_combate.slice(1);
+    historial.innerHTML = previas.length
+      ? previas.map((o) => `
+          <div class="orden-mini" data-orden-id="${esc(o.id)}" role="button" tabindex="0">
+            ${o.numero ? `<span class="orden-nro">${esc(o.numero)}</span>` : ''}
+            <span>${esc(o.titulo || 'Orden de combate')}</span>
+            ${o.fecha ? `<small>${esc(o.fecha)}</small>` : ''}
+          </div>`).join('')
+      : '<p class="muted">Sin órdenes anteriores.</p>';
+  }
 }
 
 function renderReglamentos() {
@@ -1401,6 +1482,7 @@ const SECCIONES = {
   envivo:      { panel: 'panelEnvivo',       sheet: 'sheetEnvivo',       titulo: 'Transmisiones En Vivo',  ico: 'i-broadcast' },
   reglamentos: { panel: 'panelReglamentos',  sheet: 'sheetReglamentos',  titulo: 'Reglamentos',            ico: 'i-scroll' },
   subapps:     { panel: 'panelSubapps',      sheet: 'sheetSubapps',      titulo: 'Sub-Aplicaciones',       ico: 'i-squares' },
+  orden_combate: { panel: 'panelOrden',      sheet: 'sheetOrden',        titulo: 'Orden de combate',       ico: 'i-broadcast' },
   notif:       { panel: 'panelNotif',        titulo: 'Notificación Push',     ico: 'i-broadcast' },
   chat:        { panel: 'panelChat',         titulo: 'Chat en Vivo',          ico: 'i-chat' },
   suspendidos: { panel: 'panelSuspendidos',  titulo: 'Usuarios Suspendidos',  ico: 'i-warn' }
@@ -1484,6 +1566,7 @@ function renderAdminDashboard() {
     { id: 'envivo',      ico: 'i-broadcast', label: 'En Vivo',      badge: DB.envivo.filter((v) => v.activo).length },
     { id: 'reglamentos', ico: 'i-scroll',    label: 'Reglamentos',  badge: DB.reglamentos.length },
     { id: 'subapps',     ico: 'i-squares',   label: 'Sub-Apps',     badge: DB.subapps.length },
+    { id: 'orden_combate', ico: 'i-broadcast', label: 'Orden de combate', badge: DB.orden_combate.length },
     { id: 'notif',       ico: 'i-broadcast', label: 'Notificación', badge: null },
     { id: 'chat',        ico: 'i-chat',      label: 'Chat',         badge: null },
     { id: 'suspendidos', ico: 'i-warn',      label: 'Suspendidos',  badge: null }
@@ -1566,6 +1649,15 @@ function renderAdminListas() {
       <button type="button" class="btn sm icon danger" data-action="del" data-type="subapps" data-id="${esc(x.id)}" aria-label="Eliminar"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg></button>
     </div>`).join('') : '<p class="muted">Sin sub-apps.</p>';
 
+  const o = $('o_list');
+  if (o) o.innerHTML = DB.orden_combate.length ? DB.orden_combate.map((x) => `
+    <div class="ad-row">
+      <div class="thumb" style="display:flex;align-items:center;justify-content:center;color:var(--gold-300);background:var(--purple-600)"><svg class="ico ico-lg" aria-hidden="true"><use href="#i-broadcast"/></svg></div>
+      <div class="ad-txt"><b>${esc(x.numero ? (x.numero + ' · ') : '')}${esc(x.titulo || 'Orden de combate')}</b><small>${esc(x.fecha || '')}${normalizarMomentos(x.momentos).length ? ` · ${normalizarMomentos(x.momentos).length} momento(s)` : ''}</small></div>
+      <button type="button" class="btn sm icon" data-action="edit" data-type="orden_combate" data-id="${esc(x.id)}" aria-label="Editar"><svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg></button>
+      <button type="button" class="btn sm icon danger" data-action="del" data-type="orden_combate" data-id="${esc(x.id)}" aria-label="Eliminar"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg></button>
+    </div>`).join('') : '<p class="muted">Sin órdenes de combate.</p>';
+
   renderBlockedUsers();
 }
 
@@ -1624,6 +1716,47 @@ function leerCronograma() {
     .sort((a, b) => (`${a.fecha || ''} ${a.hora || '99:99'}`).localeCompare(`${b.fecha || ''} ${b.hora || '99:99'}`));
 }
 
+/* Editor de momentos de la Orden de combate. */
+function renumerarMomentos() {
+  const cont = $('o_momentos');
+  if (!cont) return;
+  const rows = [...cont.querySelectorAll('.m-row')];
+  rows.forEach((r, i) => {
+    const n = r.querySelector('.m-num');
+    if (n) n.textContent = `Momento ${i + 1}`;
+  });
+}
+
+function agregarFilaMomento(datos = {}) {
+  const cont = $('o_momentos');
+  if (!cont) return;
+  const act = Array.isArray(datos.actividades) ? datos.actividades : String(datos.actividades || '').split('\n');
+  const row = document.createElement('div');
+  row.className = 'm-row';
+  row.innerHTML = `
+    <div class="m-head">
+      <span class="m-num">Momento</span>
+      <button type="button" class="btn sm icon danger m-del" aria-label="Quitar momento"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <input type="text" class="m-titulo" maxlength="160" placeholder="Título del momento" value="${esc(datos.titulo || '')}">
+    <input type="text" class="m-horario" maxlength="120" placeholder="Horario (ej. De 9:00am a 12:00m)" value="${esc(datos.horario || '')}">
+    <textarea class="m-actividades" rows="3" placeholder="Actividades (una por línea)">${esc(act.filter(Boolean).join('\n'))}</textarea>`;
+  cont.appendChild(row);
+  renumerarMomentos();
+}
+
+function leerMomentos() {
+  const cont = $('o_momentos');
+  if (!cont) return [];
+  return [...cont.querySelectorAll('.m-row')]
+    .map((row) => ({
+      horario: (row.querySelector('.m-horario')?.value || '').trim(),
+      titulo: (row.querySelector('.m-titulo')?.value || '').trim(),
+      actividades: (row.querySelector('.m-actividades')?.value || '').trim()
+    }))
+    .filter((x) => x.titulo || x.horario || x.actividades);
+}
+
 function mostrarImagenAgenda(src) {
   const wrap = $('a_imgWrap');
   const prev = $('a_imgPreview');
@@ -1676,6 +1809,13 @@ async function limpiarForm(type) {
     if ($('s_destacado')) $('s_destacado').checked = false;
     setEtiquetaBoton('s_save', 'Agregar');
     $('s_cancel').style.display = '';
+  }
+  if (type === 'orden_combate') {
+    ['o_numero', 'o_titulo', 'o_fecha', 'o_link', 'o_cita_autor'].forEach((i) => { if ($(i)) $(i).value = ''; });
+    ['o_desc', 'o_instr', 'o_participantes', 'o_cita'].forEach((i) => { if ($(i)) $(i).value = ''; });
+    if ($('o_momentos')) $('o_momentos').innerHTML = '';
+    setEtiquetaBoton('o_save', 'Agregar');
+    $('o_cancel').style.display = '';
   }
   const _sid = sheetPorTipo(type);
   if (_sid) cerrarSheet(_sid);
@@ -1752,7 +1892,26 @@ function cargarParaEditar(type, id) {
     $('s_cancel').style.display = 'inline-flex';
   }
 
-  const primerCampo = { galeria: 'g_titulo', agenda: 'a_titulo', envivo: 'e_titulo', reglamentos: 'r_titulo', subapps: 's_nombre' }[type];
+  if (type === 'orden_combate') {
+    $('o_numero').value = it.numero || '';
+    $('o_titulo').value = it.titulo || '';
+    $('o_desc').value = it.descripcion || '';
+    $('o_instr').value = it.instrucciones || '';
+    $('o_fecha').value = it.fecha || '';
+    $('o_link').value = it.enlace || '';
+    $('o_participantes').value = it.participantes || '';
+    $('o_cita').value = it.cita || '';
+    $('o_cita_autor').value = it.cita_autor || '';
+    const contM = $('o_momentos');
+    if (contM) {
+      contM.innerHTML = '';
+      normalizarMomentos(it.momentos).forEach((m) => agregarFilaMomento(m));
+    }
+    setEtiquetaBoton('o_save', 'Actualizar');
+    $('o_cancel').style.display = 'inline-flex';
+  }
+
+  const primerCampo = { galeria: 'g_titulo', agenda: 'a_titulo', envivo: 'e_titulo', reglamentos: 'r_titulo', subapps: 's_nombre', orden_combate: 'o_titulo' }[type];
   abrirSheetPorTipo(type);
   if (primerCampo) {
     setTimeout(() => {
@@ -1762,7 +1921,7 @@ function cargarParaEditar(type, id) {
   }
 }
 
-const COLECCIONES_PERMITIDAS = new Set(['galeria', 'agenda', 'envivo', 'reglamentos', 'subapps']);
+const COLECCIONES_PERMITIDAS = new Set(['galeria', 'agenda', 'envivo', 'reglamentos', 'subapps', 'orden_combate']);
 
 async function eliminarItem(type, id) {
   if (!COLECCIONES_PERMITIDAS.has(type) || !id) return;
@@ -1860,6 +2019,35 @@ async function guardarAgenda() {
     await cargarDatos();
     renderTodo();
     await limpiarForm('agenda');
+    toast('Guardado');
+  } catch (e) {
+    toast(mensajeError(e, 'No se pudo guardar'), 'err');
+  }
+}
+
+async function guardarOrden() {
+  const titulo = $('o_titulo').value.trim();
+  if (!titulo) { toast('Escribe un título', 'err'); return; }
+
+  const payload = {
+    numero: $('o_numero').value.trim(),
+    titulo,
+    descripcion: $('o_desc').value.trim(),
+    instrucciones: $('o_instr').value.trim(),
+    fecha: $('o_fecha').value.trim(),
+    enlace: $('o_link') ? $('o_link').value.trim() : '',
+    momentos: leerMomentos(),
+    participantes: $('o_participantes').value.trim(),
+    cita: $('o_cita').value.trim(),
+    cita_autor: $('o_cita_autor').value.trim()
+  };
+
+  try {
+    if (editando.orden_combate) await pb.collection('orden_combate').update(editando.orden_combate, payload);
+    else await pb.collection('orden_combate').create(payload);
+    await cargarDatos();
+    renderTodo();
+    await limpiarForm('orden_combate');
     toast('Guardado');
   } catch (e) {
     toast(mensajeError(e, 'No se pudo guardar'), 'err');
@@ -2049,6 +2237,14 @@ function enlazarEventos() {
       if (e.target.closest('a, button, input, textarea, select')) return;
       const abierto = agItem.classList.toggle('open');
       agItem.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+      return;
+    }
+
+    const miniOrden = e.target.closest('.orden-mini');
+    if (miniOrden) {
+      const o = DB.orden_combate.find((x) => x.id === miniOrden.dataset.ordenId);
+      const actual = $('ordenActual');
+      if (o && actual) { actual.innerHTML = itemOrden(o); window.scrollTo({ top: 0, behavior: 'smooth' }); }
       return;
     }
 
@@ -2250,8 +2446,14 @@ function enlazarEventos() {
   $('r_save').addEventListener('click', guardarReglamento);
   $('s_save').addEventListener('click', guardarSubapp);
   $('n_send').addEventListener('click', enviarNotificacion);
+  $('o_save').addEventListener('click', guardarOrden);
+  $('o_addMomento').addEventListener('click', () => agregarFilaMomento());
+  $('o_momentos').addEventListener('click', (e) => {
+    const del = e.target.closest('.m-del');
+    if (del) { del.closest('.m-row')?.remove(); renumerarMomentos(); }
+  });
 
-  [['g_cancel', 'galeria'], ['a_cancel', 'agenda'], ['e_cancel', 'envivo'], ['r_cancel', 'reglamentos'], ['s_cancel', 'subapps']]
+  [['g_cancel', 'galeria'], ['a_cancel', 'agenda'], ['e_cancel', 'envivo'], ['r_cancel', 'reglamentos'], ['s_cancel', 'subapps'], ['o_cancel', 'orden_combate']]
     .forEach(([id, tipo]) => $(id).addEventListener('click', () => limpiarForm(tipo)));
 
   /* navegación del dashboard (tiles, paneles, sheets, confirmación) */
@@ -2655,6 +2857,7 @@ function renderTodo() {
   renderGaleria();
   renderCarrusel();
   renderEnVivo();
+  renderOrden();
   if (isAdmin) renderAdminListas();
   renderAvisoGaleria();
 }
