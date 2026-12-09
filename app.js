@@ -928,7 +928,7 @@ async function generarImagenOrden() {
   const node = $('plantillaOrden');
   if (!node) throw new Error('Sin plantilla');
   if (typeof htmlToImage === 'undefined') throw new Error('Librería html-to-image no disponible');
-  const dataUrl = await htmlToImage.toPng(node, { pixelRatio: 2, cacheBust: true, backgroundColor: '#ffffff' });
+  const dataUrl = await htmlToImage.toPng(node, { pixelRatio: 2, cacheBust: true, backgroundColor: '#ffffff', skipFonts: true });
   const blob = dataUrlABlob(dataUrl);
   return new File([blob], 'orden-' + ($('eo_numero').value.trim() || 'combate') + '.png', { type: 'image/png' });
 }
