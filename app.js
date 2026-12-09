@@ -76,6 +76,7 @@ let quitarImagenAgenda = false;
 let quitarImagenOrden = false;
 let adminSeccion = null;
 let confirmarResolver = null;
+let usuariosMepistasCache = null;
 
 let rtMensajes = null;
 let rtIntranet = null;
@@ -715,6 +716,116 @@ function renderOrden() {
           </div>`).join('')
       : '<p class="muted">Sin órdenes anteriores.</p>';
   }
+}
+
+/* ------------------------------------------------- usuarios mepistas (mapa) */
+function nombreApellido(nombreCompleto) {
+  const partes = String(nombreCompleto || '').trim().split(/\s+/).filter(Boolean);
+  if (!partes.length) return { nombre: '—', apellido: '' };
+  return { nombre: partes[0], apellido: partes.slice(1).join(' ') };
+}
+
+function agruparUsuarios(usuarios) {
+  const porEstado = {};
+  usuarios.forEach((u) => {
+    const estado = String(u.estado || '').trim() || 'Sin estado';
+    const municipio = String(u.municipio || '').trim() || 'Sin municipio';
+    if (!porEstado[estado]) porEstado[estado] = {};
+    if (!porEstado[estado][municipio]) porEstado[estado][municipio] = [];
+    porEstado[estado][municipio].push(u);
+  });
+  return porEstado;
+}
+
+function totalEstado(grupo, estado) {
+  return Object.values(grupo[estado] || {}).reduce((s, arr) => s + arr.length, 0);
+}
+
+async function cargarUsuariosMepistas() {
+  const cont = $('umEstados');
+  if (cont) cont.innerHTML = '<p class="muted">Cargando combatientes…</p>';
+  const det = $('umDetalle');
+  if (det) det.innerHTML = '';
+  try {
+    const usuarios = await pb.collection('users').getFullList({ sort: 'estado,municipio' });
+    usuariosMepistasCache = usuarios;
+  } catch (e) {
+    usuariosMepistasCache = [];
+    const c = $('umEstados');
+    if (c) c.innerHTML = '<p class="muted">No se pudieron cargar los usuarios.</p>';
+    return;
+  }
+  renderEstadosUsuarios();
+}
+
+function renderEstadosUsuarios() {
+  const cont = $('umEstados');
+  if (!cont) return;
+  const grupo = agruparUsuarios(usuariosMepistasCache || []);
+  const estados = Object.keys(VENEZUELA_DATA);
+  const estadosExtra = Object.keys(grupo).filter((e) => !estados.includes(e));
+  const lista = [...estados, ...estadosExtra];
+  const totalUsuarios = (usuariosMepistasCache || []).length;
+
+  cont.innerHTML = `
+    <div class="um-total">Total de combatientes registrados: <b>${totalUsuarios}</b></div>
+    <div class="um-grid">
+      ${lista.map((estado) => {
+        const n = totalEstado(grupo, estado);
+        return `<button type="button" class="um-estado" data-um-estado="${esc(estado)}">
+          <span class="um-estado-nombre">${esc(estado)}</span>
+          <span class="um-badge">${n}</span>
+        </button>`;
+      }).join('')}
+    </div>`;
+}
+
+function mostrarMunicipiosEstado(estado) {
+  const det = $('umDetalle');
+  if (!det) return;
+  const grupo = agruparUsuarios(usuariosMepistasCache || []);
+  const municipios = VENEZUELA_DATA[estado] || [];
+  const extra = Object.keys(grupo[estado] || {}).filter((m) => !municipios.includes(m));
+  const lista = [...municipios, ...extra];
+
+  det.innerHTML = `
+    <div class="um-drill">
+      <button type="button" class="btn sm ghost um-back" data-um-back><svg class="ico"><use href="#i-caret-left"/></svg>Volver a estados</button>
+      <h3>${esc(estado)} <span class="um-badge">${totalEstado(grupo, estado)}</span></h3>
+      <div class="um-grid">
+        ${lista.length ? lista.map((m) => {
+          const n = (grupo[estado] && grupo[estado][m]) ? grupo[estado][m].length : 0;
+          return `<button type="button" class="um-muni" data-um-estado="${esc(estado)}" data-um-municipio="${esc(m)}">
+            <span class="um-estado-nombre">${esc(m)}</span>
+            <span class="um-badge">${n}</span>
+          </button>`;
+        }).join('') : '<p class="muted">Sin municipios.</p>'}
+      </div>
+    </div>`;
+  det.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function mostrarUsuariosMunicipio(estado, municipio) {
+  const det = $('umDetalle');
+  if (!det) return;
+  const grupo = agruparUsuarios(usuariosMepistasCache || []);
+  const usuarios = (grupo[estado] && grupo[estado][municipio]) || [];
+  det.innerHTML = `
+    <div class="um-drill">
+      <button type="button" class="btn sm ghost um-back-muni" data-um-back-muni data-um-estado="${esc(estado)}"><svg class="ico"><use href="#i-caret-left"/></svg>Volver a municipios</button>
+      <h3>${esc(municipio)} <span class="um-badge">${usuarios.length}</span></h3>
+      ${usuarios.length ? `<div class="um-users">${usuarios.map((u) => {
+        const na = nombreApellido(u.nombre_completo);
+        return `<div class="um-user">
+          <img class="um-avatar" src="${esc(avatarUsuario(u, 96))}" alt="" loading="lazy">
+          <div class="um-user-txt">
+            <b>${esc(na.nombre)} ${esc(na.apellido)}</b>
+            <small>${u.telefono ? `<svg class="ico ico-sm"><use href="#i-clock"/></svg>${esc(u.telefono)}` : 'Sin teléfono'}</small>
+          </div>
+        </div>`;
+      }).join('')}</div>` : '<p class="muted">Sin combatientes en este municipio.</p>'}
+    </div>`;
+  det.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function renderReglamentos() {
@@ -1495,6 +1606,7 @@ const SECCIONES = {
   reglamentos: { panel: 'panelReglamentos',  sheet: 'sheetReglamentos',  titulo: 'Reglamentos',            ico: 'i-scroll' },
   subapps:     { panel: 'panelSubapps',      sheet: 'sheetSubapps',      titulo: 'Sub-Aplicaciones',       ico: 'i-squares' },
   orden_combate: { panel: 'panelOrden',      sheet: 'sheetOrden',        titulo: 'Orden de combate',       ico: 'i-broadcast' },
+  usuarios:   { panel: 'panelUsuarios',    titulo: 'Usuarios Mepistas',   ico: 'i-pin' },
   notif:       { panel: 'panelNotif',        titulo: 'Notificación Push',     ico: 'i-broadcast' },
   chat:        { panel: 'panelChat',         titulo: 'Chat en Vivo',          ico: 'i-chat' },
   suspendidos: { panel: 'panelSuspendidos',  titulo: 'Usuarios Suspendidos',  ico: 'i-warn' }
@@ -1541,6 +1653,7 @@ function irAdminSeccion(seccion) {
   const panel = $(SECCIONES[seccion].panel);
   if (panel) panel.hidden = false;
   window.scrollTo({ top: 0, behavior: 'auto' });
+  if (seccion === 'usuarios') cargarUsuariosMepistas();
 }
 
 function pedirConfirmacion(titulo, texto) {
@@ -1579,6 +1692,7 @@ function renderAdminDashboard() {
     { id: 'reglamentos', ico: 'i-scroll',    label: 'Reglamentos',  badge: DB.reglamentos.length },
     { id: 'subapps',     ico: 'i-squares',   label: 'Sub-Apps',     badge: DB.subapps.length },
     { id: 'orden_combate', ico: 'i-broadcast', label: 'Orden de combate', badge: DB.orden_combate.length },
+    { id: 'usuarios',    ico: 'i-pin',       label: 'Usuarios Mepistas', badge: null },
     { id: 'notif',       ico: 'i-broadcast', label: 'Notificación', badge: null },
     { id: 'chat',        ico: 'i-chat',      label: 'Chat',         badge: null },
     { id: 'suspendidos', ico: 'i-warn',      label: 'Suspendidos',  badge: null }
@@ -2295,6 +2409,17 @@ function enlazarEventos() {
       const o = DB.orden_combate.find((x) => x.id === miniOrden.dataset.ordenId);
       const actual = $('ordenActual');
       if (o && actual) { actual.innerHTML = itemOrden(o); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+      return;
+    }
+
+    const umBackMuni = e.target.closest('[data-um-back-muni]');
+    if (umBackMuni) { mostrarMunicipiosEstado(umBackMuni.dataset.umEstado); return; }
+    const umBack = e.target.closest('[data-um-back]');
+    if (umBack) { renderEstadosUsuarios(); return; }
+    const umItem = e.target.closest('[data-um-estado]');
+    if (umItem) {
+      if (umItem.dataset.umMunicipio) mostrarUsuariosMunicipio(umItem.dataset.umEstado, umItem.dataset.umMunicipio);
+      else mostrarMunicipiosEstado(umItem.dataset.umEstado);
       return;
     }
 
