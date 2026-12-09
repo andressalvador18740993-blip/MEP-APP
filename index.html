@@ -622,6 +622,28 @@ body.sheet-open{overflow:hidden}
 .m-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
 .m-num{font-size:11px;font-weight:900;color:var(--gold-300);text-transform:uppercase;letter-spacing:1px}
 .m-row input,.m-row textarea{margin-top:10px}
+
+/* ---- usuarios mepistas (mapa) ---- */
+.um-mapa{position:relative;overflow:hidden;border:1px solid rgba(255,242,0,.35);border-radius:var(--r-lg);background:var(--purple-950);margin-bottom:18px;box-shadow:var(--shadow-card)}
+.um-mapa img{display:block;width:100%;height:auto;max-height:440px;object-fit:contain;filter:sepia(0.55) saturate(1.9) hue-rotate(-8deg) brightness(1.06)}
+.um-total{font-size:14px;color:var(--text-dim);margin-bottom:12px}
+.um-total b{color:var(--gold-300);font-size:16px}
+.um-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.um-estado,.um-muni{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;background:linear-gradient(160deg,rgba(26,11,48,.75),rgba(12,3,26,.88));border:1px solid rgba(255,255,255,.08);border-radius:var(--r-md);padding:13px 14px;color:var(--text);cursor:pointer;font-family:inherit;font-size:13.5px;font-weight:700;transition:all var(--dur-fast) var(--ease)}
+.um-estado:hover,.um-muni:hover{border-color:rgba(255,242,0,.4);transform:translateY(-1px)}
+.um-estado-nombre{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.um-badge{flex:none;min-width:26px;height:26px;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:rgba(255,242,0,.16);border:1px solid rgba(255,242,0,.4);color:var(--gold-300);font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
+.um-drill h3{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:900;color:#fff;margin:0 0 14px}
+.um-drill h3 .um-badge{margin-left:2px}
+.um-users{display:grid;gap:8px}
+.um-user{display:flex;align-items:center;gap:12px;background:var(--surface-2);border:1px solid rgba(255,255,255,.08);border-radius:var(--r-sm);padding:10px 12px}
+.um-avatar{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none;background:#000;border:2px solid var(--gold-400)}
+.um-user-txt{min-width:0}
+.um-user-txt b{display:block;font-size:14px;color:var(--gold-300);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.um-user-txt small{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text-mute);margin-top:2px}
+.um-user-txt small .ico{width:12px;height:12px;color:var(--gold-500)}
+@media(min-width:768px){.um-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1024px){.um-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -1072,6 +1094,17 @@ body.sheet-open{overflow:hidden}
       </div>
       <p class="admin-hint">Órdenes de movilización numeradas (NRO 01, 02…). Se muestran la más reciente y el historial.</p>
       <div class="admin-list" id="o_list"></div>
+    </div>
+
+    <div class="admin-panel" id="panelUsuarios" hidden>
+      <div class="admin-panel-head">
+        <button class="btn ghost sm admin-back" data-back-admin aria-label="Volver"><svg class="ico"><use href="#i-caret-left"/></svg>Volver</button>
+        <h2><svg class="ico"><use href="#i-pin"/></svg>Usuarios Mepistas</h2>
+      </div>
+      <p class="admin-hint">Mapa territorial y registro de combatientes por estado y municipio.</p>
+      <div class="um-mapa"><img src="mapa-venezuela.svg" alt="Mapa de Venezuela"></div>
+      <div id="umEstados"></div>
+      <div id="umDetalle"></div>
     </div>
 
     <div class="admin-panel" id="panelNotif" hidden>
