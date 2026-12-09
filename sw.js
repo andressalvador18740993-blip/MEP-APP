@@ -7,7 +7,7 @@
      Eso protege el realtime (SSE) y las descargas de /api/files/.
    ========================================================================== */
 
-const VERSION = 'mep-v40';
+const VERSION = 'mep-v41';
 const STATIC_CACHE = 'mep-static-' + VERSION;
 const RUNTIME_CACHE = 'mep-runtime-' + VERSION;
 const MAX_ESTATICOS = 90;
@@ -38,7 +38,8 @@ const PRECACHE = [
   '/icon-envivo.png',
   '/icon-chat.png',
   '/icon-intranet.png',
-  '/icon-panel.png'
+  '/icon-panel.png',
+  '/mapa-venezuela.svg'
 ];
 
 /* ------------------------------------------------------------- instalación */
