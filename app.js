@@ -461,6 +461,8 @@ function go(view, opts = {}) {
 }
 
 function goBack() {
+  if ($('ordenLb') && $('ordenLb').classList.contains('show')) { cerrarOrdenLb(); return; }
+  if ($('editorOrden') && $('editorOrden').classList.contains('show')) { cerrarEditorOrden(); return; }
   if (document.querySelector('.sheet-overlay.show')) { cerrarSheets(); return; }
   if (currentView === 'admin' && adminSeccion) { volverAdmin(); return; }
   if (history.length > 1) history.back();
@@ -636,12 +638,14 @@ function renderAgenda() {
 /* ----------------------------------------------------- orden de combate */
 function normalizarMomentos(valor) {
   const limpia = (lista) => (Array.isArray(lista) ? lista : [])
-    .filter((x) => x && (x.titulo || x.horario || x.actividades))
-    .map((x) => ({
-      horario: String(x.horario || '').slice(0, 120),
-      titulo: String(x.titulo || '').slice(0, 160),
-      actividades: String(x.actividades || '').split('\n').map((l) => l.trim()).filter(Boolean)
-    }));
+    .filter((x) => x && (x.titulo || x.descripcion || x.horario))
+    .map((x) => {
+      if (x.descripcion !== undefined) {
+        return { titulo: String(x.titulo || '').slice(0, 200), descripcion: String(x.descripcion || '') };
+      }
+      const act = Array.isArray(x.actividades) ? x.actividades : String(x.actividades || '').split('\n');
+      return { titulo: String(x.titulo || '').slice(0, 200), descripcion: act.map((l) => l.trim()).filter(Boolean).join('\n') };
+    });
   if (Array.isArray(valor)) return limpia(valor);
   if (typeof valor === 'string' && valor.trim()) {
     try { return limpia(JSON.parse(valor)); } catch { return []; }
@@ -655,44 +659,24 @@ function normalizarParticipantes(valor) {
 }
 
 function itemOrden(o) {
-  const momentos = normalizarMomentos(o.momentos);
-  const participantes = normalizarParticipantes(o.participantes);
-  const enlace = o.enlace ? safeUrl(o.enlace) : null;
-
-  const momentosHtml = momentos.length
-    ? `<div class="orden-momentos">${momentos.map((m) => `
-        <div class="orden-momento">
-          <div class="orden-momento-head">
-            <b>${esc(m.titulo || 'Momento')}</b>
-            ${m.horario ? `<span>${esc(m.horario)}</span>` : ''}
-          </div>
-          ${m.actividades.length ? `<ul>${m.actividades.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}
-        </div>`).join('')}</div>`
-    : '';
-
-  const participantesHtml = participantes.length
-    ? `<ul class="orden-participantes">${participantes.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`
-    : '';
-
-  const imagen = imgOrden(o, 960);
-  const imagenSrcset = imagen
-    ? `${esc(imgOrden(o, 480))} 480w, ${esc(imgOrden(o, 960))} 960w, ${esc(imgOrden(o, 1600))} 1600w`
-    : '';
-
+  const raw = o.imagen ? (() => { try { return pb.files.getUrl(o, o.imagen); } catch { return ''; } })() : '';
+  const thumb = imgOrden(o, 960);
   return `
     <article class="orden-card">
-      ${imagen ? `<img class="orden-img" src="${esc(imagen)}" srcset="${imagenSrcset}" sizes="(max-width: 640px) 100vw, 960px" alt="${esc(o.titulo || 'Orden de combate')}" loading="eager">` : ''}
+      ${thumb ? `
+        <div class="orden-imgwrap" data-zoom="${esc(raw)}">
+          <img class="orden-img" src="${esc(thumb)}" alt="${esc(o.titulo || 'Orden de combate')}" loading="eager">
+          <div class="orden-zoom"><span><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg>Ampliar</span></div>
+          <div class="orden-img-actions">
+            <a class="btn sm primary" href="${esc(raw)}" download="orden-${esc(o.numero || 'combate')}.png"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Descargar</a>
+          </div>
+        </div>` : ''}
       <div class="orden-head">
-        ${o.numero ? `<span class="orden-nro">${esc(o.numero)}</span>` : ''}
+        ${o.numero ? `<span class="orden-nro">NRO. ${esc(o.numero)}</span>` : ''}
         <h3>${esc(o.titulo || 'Orden de combate')}</h3>
       </div>
       ${o.fecha ? `<div class="orden-fecha"><svg class="ico" aria-hidden="true"><use href="#i-calendar"/></svg>${esc(o.fecha)}</div>` : ''}
-      ${o.descripcion ? `<p class="orden-desc">${esc(o.descripcion)}</p>` : ''}
-      ${o.instrucciones ? `<p class="orden-instr">${esc(o.instrucciones)}</p>` : ''}
-      ${momentosHtml}
-      ${participantes.length ? `<div class="orden-part"><h4>Participantes y estructuras</h4>${participantesHtml}</div>` : ''}
-      ${enlace ? `<div style="margin-top:16px"><a href="${esc(enlace)}" target="_blank" rel="noopener noreferrer" class="btn sm primary"><svg class="ico" aria-hidden="true"><use href="#i-video"/></svg> Unirse a la Videoconferencia</a></div>` : ''}
-      ${o.cita ? `<blockquote class="orden-cita"><p>${esc(o.cita)}</p>${o.cita_autor ? `<cite>${esc(o.cita_autor)}</cite>` : ''}</blockquote>` : ''}
+      ${!thumb && o.descripcion ? `<p class="orden-desc">${esc(o.descripcion)}</p>` : ''}
     </article>`;
 }
 
@@ -716,6 +700,322 @@ function renderOrden() {
           </div>`).join('')
       : '<p class="muted">Sin órdenes anteriores.</p>';
   }
+}
+
+/* ------------------------- plantilla editable "Orden de combate" (editor) */
+function plantillaOrdenHTML(d) {
+  const momentos = (d.momentos || []).filter((m) => m.titulo || m.descripcion);
+  const destinatarios = (d.destinatarios || []).filter(Boolean);
+  const puntos = (d.puntos || []).filter(Boolean);
+  const parrafos = (d.parrafos || []).filter(Boolean);
+  const nro = d.numero ? `NRO. ${d.numero}` : 'NRO.';
+
+  return `
+    <div class="po-header">
+      <div class="po-brand">
+        <span class="po-siglas">MEP</span>
+        <span class="po-brand-txt">
+          <span class="po-sub">Partido Socialista de Venezuela</span>
+          <span class="po-titulo">Movimiento Electoral del Pueblo</span>
+        </span>
+      </div>
+    </div>
+    <div class="po-cuerpo">
+      <div class="po-izq">
+        <span class="po-pill">ORDEN DE COMBATE</span>
+        <div class="po-nro">${esc(nro)}</div>
+        ${parrafos.length ? `<div class="po-parrafos">${parrafos.map((p) => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
+        ${momentos.map((m) => `
+          <div class="po-momento">
+            ${m.titulo ? `<div class="po-momento-t">${esc(m.titulo)}</div>` : ''}
+            ${m.descripcion ? `<div class="po-momento-d">${esc(m.descripcion)}</div>` : ''}
+          </div>`).join('')}
+      </div>
+      <div class="po-divider"></div>
+      <div class="po-der">
+        <span class="po-pill">Dirigido a:</span>
+        ${destinatarios.length ? `<ul class="po-dest">${destinatarios.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+        <span class="po-pill">Motivo:</span>
+        ${d.fecha ? `<div class="po-fecha">${esc(d.fecha)}</div>` : ''}
+        ${puntos.length ? `<ul class="po-puntos">${puntos.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      </div>
+    </div>
+    <div class="po-cita">
+      <h4>La Palabra de Prieto</h4>
+      ${d.cita ? `<p class="po-frase">${esc(d.cita)}</p>` : ''}
+      ${d.cita_autor ? `<div class="po-autor">${esc(d.cita_autor)}</div>` : ''}
+    </div>`;
+}
+
+function leerPlantillaOrden() {
+  const parrafos = ($('eo_parrafos') ? $('eo_parrafos').value : '').split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
+  const momentos = [...document.querySelectorAll('#eo_momentos .eo-row')].map((row) => ({
+    titulo: (row.querySelector('.eo-m-titulo')?.value || '').trim(),
+    descripcion: (row.querySelector('.eo-m-desc')?.value || '').trim()
+  })).filter((m) => m.titulo || m.descripcion);
+  const destinatarios = [...document.querySelectorAll('#eo_destinatarios .eo-row input')].map((i) => i.value.trim()).filter(Boolean);
+  const puntos = [...document.querySelectorAll('#eo_puntos .eo-row input')].map((i) => i.value.trim()).filter(Boolean);
+  return {
+    numero: $('eo_numero') ? $('eo_numero').value.trim() : '',
+    titulo: $('eo_titulo') ? $('eo_titulo').value.trim() : '',
+    parrafos,
+    momentos,
+    destinatarios,
+    fecha: $('eo_fecha') ? $('eo_fecha').value.trim() : '',
+    puntos,
+    cita: $('eo_cita') ? $('eo_cita').value.trim() : '',
+    cita_autor: $('eo_cita_autor') ? $('eo_cita_autor').value.trim() : ''
+  };
+}
+
+function renderPreviewOrden() {
+  const node = $('plantillaOrden');
+  if (!node) return;
+  node.innerHTML = plantillaOrdenHTML(leerPlantillaOrden());
+  requestAnimationFrame(escalarPreviewOrden);
+}
+
+function escalarPreviewOrden() {
+  const scaleEl = $('eo_scale');
+  const fit = $('eo_fit');
+  const node = $('plantillaOrden');
+  if (!scaleEl || !fit || !node) return;
+  const preview = scaleEl.closest('.editor-preview');
+  const avail = preview ? preview.clientWidth - 48 : 1080;
+  const scale = Math.min(1, Math.max(0.2, avail / 1080));
+  const h = node.offsetHeight || 1400;
+  scaleEl.style.transform = `scale(${scale})`;
+  fit.style.width = (1080 * scale) + 'px';
+  fit.style.height = (h * scale) + 'px';
+}
+
+function renumerarEoFilas() {
+  [['eo_momentos', 'Momento'], ['eo_destinatarios', 'Destinatario'], ['eo_puntos', 'Punto']].forEach(([id, label]) => {
+    const cont = $(id);
+    if (!cont) return;
+    [...cont.querySelectorAll('.eo-row')].forEach((r, i) => {
+      const n = r.querySelector('.eo-num');
+      if (n) n.textContent = `${label} ${i + 1}`;
+    });
+  });
+}
+
+function agregarFilaEoMomento(datos = {}) {
+  const cont = $('eo_momentos');
+  if (!cont) return;
+  const row = document.createElement('div');
+  row.className = 'eo-row';
+  row.innerHTML = `
+    <div class="eo-row-head">
+      <span class="eo-num">Momento</span>
+      <button type="button" class="eo-del" aria-label="Quitar"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <input type="text" class="eo-m-titulo" maxlength="200" placeholder="Título (ej. MOMENTO 1: De 9:00am a 12:00m:)" value="${esc(datos.titulo || '')}">
+    <textarea class="eo-m-desc" rows="3" placeholder="Descripción (usa ✓ para las viñetas)">${esc(datos.descripcion || '')}</textarea>`;
+  cont.appendChild(row);
+  renumerarEoFilas();
+}
+
+function agregarFilaEoDest(valor = '') {
+  const cont = $('eo_destinatarios');
+  if (!cont) return;
+  const row = document.createElement('div');
+  row.className = 'eo-row';
+  row.innerHTML = `
+    <div class="eo-row-head">
+      <span class="eo-num">Destinatario</span>
+      <button type="button" class="eo-del" aria-label="Quitar"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <input type="text" placeholder="Ej. Comandos Municipales, CPM." value="${esc(valor)}">`;
+  cont.appendChild(row);
+  renumerarEoFilas();
+}
+
+function agregarFilaEoPunto(valor = '') {
+  const cont = $('eo_puntos');
+  if (!cont) return;
+  const row = document.createElement('div');
+  row.className = 'eo-row';
+  row.innerHTML = `
+    <div class="eo-row-head">
+      <span class="eo-num">Punto</span>
+      <button type="button" class="eo-del" aria-label="Quitar"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <input type="text" placeholder="Punto del motivo…" value="${esc(valor)}">`;
+  cont.appendChild(row);
+  renumerarEoFilas();
+}
+
+function abrirEditorOrden(id) {
+  const ov = $('editorOrden');
+  if (!ov) return;
+  $('eo_numero').value = '';
+  $('eo_titulo').value = '';
+  $('eo_parrafos').value = '';
+  $('eo_fecha').value = '';
+  $('eo_cita').value = '';
+  $('eo_cita_autor').value = '';
+  $('eo_momentos').innerHTML = '';
+  $('eo_destinatarios').innerHTML = '';
+  $('eo_puntos').innerHTML = '';
+
+  editando.orden_combate = id || null;
+  if (id) {
+    const it = (DB.orden_combate || []).find((x) => x.id === id);
+    if (it) {
+      $('eo_numero').value = it.numero || '';
+      $('eo_titulo').value = it.titulo || '';
+      $('eo_parrafos').value = it.descripcion || '';
+      $('eo_fecha').value = it.fecha || '';
+      $('eo_cita').value = it.cita || '';
+      $('eo_cita_autor').value = it.cita_autor || '';
+      normalizarMomentos(it.momentos).forEach((m) => agregarFilaEoMomento(m));
+      normalizarParticipantes(it.participantes).forEach((x) => agregarFilaEoDest(x));
+      normalizarParticipantes(it.instrucciones).forEach((x) => agregarFilaEoPunto(x));
+    }
+  }
+  if (!$('eo_momentos').children.length) agregarFilaEoMomento();
+
+  ov.classList.add('show');
+  ov.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('sheet-open');
+  renderPreviewOrden();
+}
+
+function cerrarEditorOrden() {
+  const ov = $('editorOrden');
+  if (!ov) return;
+  ov.classList.remove('show');
+  ov.setAttribute('aria-hidden', 'true');
+  if (!document.querySelector('.sheet-overlay.show')) document.body.classList.remove('sheet-open');
+}
+
+function cargarEjemploOrden() {
+  $('eo_numero').value = '01';
+  $('eo_titulo').value = 'Jornada de Chequeo de Maquinaria';
+  $('eo_parrafos').value = 'Las estructuras de Dirección de los partidos del GPPSB realizarán una JORNADA DE CHEQUEO DE MAQUINARIA DEL 1X10 Y 1X10X7 conjuntamente con el Comando de Campaña Nacional Venezuela Nuestra, con el Objetivo de consolidar y optimizar el funcionamiento de la maquinaria electoral.\n\nA partir de la 1:00pm, las estructuras concernidas se deberán conectar vía Videoconferencia por ZOOM, para establecer un encuentro con el Presidente Nicolás Maduro. El MEP debe participar con entusiasmo en todos los estados a esta actividad, en 3 tiempos:';
+  $('eo_momentos').innerHTML = '';
+  [
+    { titulo: 'MOMENTO 1: De 9:00am a 12:00m:', descripcion: 'Jornada de agitación y propaganda mepista. ✓ Instalación del Punto Morado (mesas, sonido) ✓ Volanteo (brújulas electorales), Pinta de carros, de murales, entre otros de acuerdo a las capacidades logísticas de los estados.' },
+    { titulo: 'MOMENTO 2: De 12:00m a 1:00pm:', descripcion: 'Encuentro de Estructuras mepistas. Activación de las Estructuras en el punto Morado (CPR, CPM, UCE, Jefes de Comunidad y Testigos electorales mepistas).' },
+    { titulo: 'MOMENTO 3: De 1:00pm a 4:00pm:', descripcion: '✓ Chequeo de la Maquinaria mepista. ✓ Chequeo y encuentro de Jefes 1x10. ✓ Lectura del Decálogo del 1x10 electoral. ✓ Distribución de Cartas a los Jefes de 1x10 mepistas enviadas por nuestro candidato. ✓ Formación del Sistema de Reporte mepista.' }
+  ].forEach((m) => agregarFilaEoMomento(m));
+
+  $('eo_destinatarios').innerHTML = '';
+  ['Comandos Municipales, CPM.', 'Comandos Políticos Regionales, CPR.', 'Comandos de Campaña Nicolás Maduro García.', 'Testigos de Mesas mepistas.', 'Jefes de 1x10 mepistas.', 'Jefes de Comunidad vinculados al MEP.', 'Miembros de las Unidades de Combate Electoral, UCE y maquinaria 1x10x7 mepista.'].forEach((x) => agregarFilaEoDest(x));
+
+  $('eo_fecha').value = 'DOMINGO 14 DE JULIO:';
+  $('eo_puntos').innerHTML = '';
+  ['JORNADA DE CHEQUEO DE MAQUINARIA DEL 1X10 Y 1X10X7 con el Comando de Campaña Nacional Venezuela Nuestra.', 'VIDEOCONFERENCIA CON NUESTRO CANDIDATO NICOLÁS MADURO MOROS.'].forEach((x) => agregarFilaEoPunto(x));
+
+  $('eo_cita').value = '“El porvenir puede ser brillante, pero el porvenir no se inventa, se prepara y se planifica en el presente”.';
+  $('eo_cita_autor').value = 'Luís Beltrán Prieto Figueroa.';
+
+  renderPreviewOrden();
+  toast('Ejemplo cargado');
+}
+
+function dataUrlABlob(dataUrl) {
+  const [head, b64] = dataUrl.split(',');
+  const mime = (head.match(/data:(.*?);/) || [])[1] || 'image/png';
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type: mime });
+}
+
+async function generarImagenOrden() {
+  const node = $('plantillaOrden');
+  if (!node) throw new Error('Sin plantilla');
+  if (typeof htmlToImage === 'undefined') throw new Error('Librería html-to-image no disponible');
+  const dataUrl = await htmlToImage.toPng(node, { pixelRatio: 2, cacheBust: true, backgroundColor: '#ffffff' });
+  const blob = dataUrlABlob(dataUrl);
+  return new File([blob], 'orden-' + ($('eo_numero').value.trim() || 'combate') + '.png', { type: 'image/png' });
+}
+
+async function guardarPublicarOrden() {
+  const d = leerPlantillaOrden();
+  if (!d.numero && !d.titulo) { toast('Indica al menos el número o el título', 'err'); return; }
+
+  const btn = $('eo_publicar');
+  const original = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<svg class="ico" style="animation:spin 1s linear infinite"><use href="#i-reload"/></svg>Generando…';
+
+  let archivo;
+  try {
+    archivo = await generarImagenOrden();
+  } catch (e) {
+    console.error(e);
+    toast('No se pudo generar la imagen: ' + (e.message || e), 'err');
+    btn.disabled = false;
+    btn.innerHTML = original;
+    return;
+  }
+
+  const fd = new FormData();
+  fd.append('numero', d.numero);
+  fd.append('titulo', d.titulo || ('Orden ' + (d.numero || 'sin número')));
+  fd.append('descripcion', d.parrafos.join('\n\n'));
+  fd.append('instrucciones', d.puntos.join('\n'));
+  fd.append('fecha', d.fecha);
+  fd.append('enlace', '');
+  fd.append('momentos', JSON.stringify(d.momentos));
+  fd.append('participantes', d.destinatarios.join('\n'));
+  fd.append('cita', d.cita);
+  fd.append('cita_autor', d.cita_autor);
+  fd.append('imagen', archivo);
+
+  try {
+    if (editando.orden_combate) await pb.collection('orden_combate').update(editando.orden_combate, fd);
+    else await pb.collection('orden_combate').create(fd);
+    await cargarDatos();
+    renderTodo();
+    cerrarEditorOrden();
+    toast('Orden publicada');
+  } catch (e) {
+    toast(mensajeError(e, 'No se pudo guardar'), 'err');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = original;
+  }
+}
+
+async function descargarImagenOrden() {
+  try {
+    const file = await generarImagenOrden();
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  } catch (e) {
+    toast('No se pudo generar la imagen', 'err');
+  }
+}
+
+function abrirOrdenLb(src) {
+  const lb = $('ordenLb');
+  const img = $('ordenLbImg');
+  if (!lb || !img || !src) return;
+  img.src = src;
+  const dl = $('ordenLbDescargar');
+  if (dl) { dl.href = src; dl.setAttribute('download', 'orden-de-combate.png'); }
+  lb.classList.add('show');
+  lb.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('sheet-open');
+}
+function cerrarOrdenLb() {
+  const lb = $('ordenLb');
+  if (!lb) return;
+  lb.classList.remove('show');
+  lb.setAttribute('aria-hidden', 'true');
+  const img = $('ordenLbImg');
+  if (img) img.removeAttribute('src');
+  document.body.classList.remove('sheet-open');
 }
 
 /* ------------------------------------------------- usuarios mepistas (mapa) */
@@ -1969,6 +2269,7 @@ async function limpiarForm(type) {
 function cargarParaEditar(type, id) {
   const it = (DB[type] || []).find((x) => x.id === id);
   if (!it) return;
+  if (type === 'orden_combate') { abrirEditorOrden(id); return; }
   editando[type] = id;
 
   if (type === 'galeria') {
@@ -2412,6 +2713,12 @@ function enlazarEventos() {
       return;
     }
 
+    const ordZoom = e.target.closest('.orden-imgwrap[data-zoom]');
+    if (ordZoom && !e.target.closest('a, button')) {
+      abrirOrdenLb(ordZoom.dataset.zoom);
+      return;
+    }
+
     const umBackMuni = e.target.closest('[data-um-back-muni]');
     if (umBackMuni) { mostrarMunicipiosEstado(umBackMuni.dataset.umEstado); return; }
     const umBack = e.target.closest('[data-um-back]');
@@ -2652,6 +2959,28 @@ function enlazarEventos() {
     mostrarImagenOrden('');
   });
 
+  /* editor split-screen de orden de combate */
+  $('eo_volver').addEventListener('click', cerrarEditorOrden);
+  $('eo_ejemplo').addEventListener('click', cargarEjemploOrden);
+  $('eo_descargar').addEventListener('click', descargarImagenOrden);
+  $('eo_publicar').addEventListener('click', guardarPublicarOrden);
+  $('eo_addMomento').addEventListener('click', () => { agregarFilaEoMomento(); renderPreviewOrden(); });
+  $('eo_addDest').addEventListener('click', () => { agregarFilaEoDest(); renderPreviewOrden(); });
+  $('eo_addPunto').addEventListener('click', () => { agregarFilaEoPunto(); renderPreviewOrden(); });
+  ['eo_momentos', 'eo_destinatarios', 'eo_puntos'].forEach((id) => {
+    $(id).addEventListener('click', (e) => {
+      const del = e.target.closest('.eo-del');
+      if (!del) return;
+      del.closest('.eo-row')?.remove();
+      renumerarEoFilas();
+      renderPreviewOrden();
+    });
+  });
+  const eoForm = document.querySelector('.editor-form');
+  if (eoForm) eoForm.addEventListener('input', () => renderPreviewOrden());
+  $('ordenLbCerrar').addEventListener('click', cerrarOrdenLb);
+  $('ordenLb').addEventListener('click', (e) => { if (e.target === e.currentTarget) cerrarOrdenLb(); });
+
   [['g_cancel', 'galeria'], ['a_cancel', 'agenda'], ['e_cancel', 'envivo'], ['r_cancel', 'reglamentos'], ['s_cancel', 'subapps'], ['o_cancel', 'orden_combate']]
     .forEach(([id, tipo]) => $(id).addEventListener('click', () => limpiarForm(tipo)));
 
@@ -2663,6 +2992,7 @@ function enlazarEventos() {
   document.querySelectorAll('[data-back-admin]').forEach((b) => b.addEventListener('click', volverAdmin));
   document.querySelectorAll('[data-admin-add]').forEach((b) => b.addEventListener('click', () => {
     const tipo = b.dataset.adminAdd;
+    if (tipo === 'orden_combate') { abrirEditorOrden(); return; }
     limpiarForm(tipo);
     abrirSheetPorTipo(tipo);
   }));
@@ -2685,6 +3015,8 @@ function enlazarEventos() {
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
+    if ($('ordenLb') && $('ordenLb').classList.contains('show')) { cerrarOrdenLb(); return; }
+    if ($('editorOrden') && $('editorOrden').classList.contains('show')) { cerrarEditorOrden(); return; }
     const sheet = document.querySelector('.sheet-overlay.show');
     if (!sheet) return;
     if (sheet.id === 'confirmSheet' && confirmarResolver) {
